@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "opencritiq": {
+      "command": "opencritiq-mcp",
+      "args": ["stdio"]
+    }
+  }
+}

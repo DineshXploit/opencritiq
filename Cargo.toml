@@ -1,0 +1,53 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/shared-types",
+    "crates/event-stream",
+    "crates/core",
+    "crates/web-engine",
+    "crates/android-engine",
+    "crates/inspector",
+    "crates/interaction",
+    "crates/visual-engine",
+    "crates/mcp-server",
+    "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/opencritiq/opencritiq"
+authors = ["OpenCritiq Contributors"]
+rust-version = "1.78"
+
+[workspace.dependencies]
+tokio = { version = "1.40", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "1.0"
+async-trait = "0.1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+uuid = { version = "1.10", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+futures-util = "0.3"
+tokio-tungstenite = "0.24"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+axum = { version = "0.7", features = ["ws"] }
+tower-http = { version = "0.5", features = ["cors"] }
+base64 = "0.22"
+regex = "1.11"
+quick-xml = "0.36"
+dirs = "5.0"
+url = "2.5"
+
+shared-types = { path = "crates/shared-types" }
+event-stream = { path = "crates/event-stream" }
+opencritiq-core = { path = "crates/core" }
+web-engine = { path = "crates/web-engine" }
+android-engine = { path = "crates/android-engine" }
+inspector = { path = "crates/inspector" }
+interaction = { path = "crates/interaction" }
+visual-engine = { path = "crates/visual-engine" }
+mcp-server = { path = "crates/mcp-server" }
