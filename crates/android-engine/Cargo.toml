@@ -1,0 +1,20 @@
+[package]
+name = "android-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+shared-types.workspace = true
+opencritiq-core.workspace = true
+inspector.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+quick-xml.workspace = true
+regex.workspace = true
+base64.workspace = true
+tracing.workspace = true
