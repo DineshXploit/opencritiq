@@ -1,5 +1,7 @@
 # OpenCritiq
 
+![OpenCritiq banner](brand/banner.webp)
+
 **See. Inspect. Understand. Interact.**
 
 OpenCritiq is a local-first, database-free, open-source developer platform powered by **Rust** and **Tauri 2** that enables external AI agents and engineers to visually explore, inspect, understand, and interact with **Web** and **Native Android** applications through a unified UI model.
@@ -65,3 +67,9 @@ cargo run -p mcp-server -- http
 ## License
 
 MIT — see [LICENSE](./LICENSE).
+
+## Brand
+
+The OpenCritiq banner and icon live in [`brand/`](./brand).
+
+<img src="brand/icon.webp" alt="OpenCritiq icon" width="96" />
