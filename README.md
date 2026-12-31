@@ -64,6 +64,10 @@ cargo run -p mcp-server -- stdio
 cargo run -p mcp-server -- http
 ```
 
+## Releases
+
+Download the latest binaries for Linux, Windows, and macOS from the [Releases](https://github.com/DineshXploit/opencritiq/releases) page. See [CHANGELOG.md](./CHANGELOG.md) for the changes in each release.
+
 ## License
 
 MIT — see [LICENSE](./LICENSE).
