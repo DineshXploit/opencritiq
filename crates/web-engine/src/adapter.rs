@@ -1,4 +1,5 @@
 use crate::cdp::CdpClient;
+use crate::diagnostics::js_string_literal;
 use crate::inspector::{capture_animations, capture_ui_snapshot, inject_highlight_overlay};
 use crate::interaction::execute_web_action;
 use crate::launcher::LaunchedBrowser;
@@ -32,7 +33,7 @@ impl WebAdapter {
         let browser =
             LaunchedBrowser::launch(chromium_path, debug_port, headless, initial_url).await?;
         let ws_url = browser.discover_page_ws_url().await?;
-        let cdp = CdpClient::connect(&ws_url).await?;
+        let cdp = CdpClient::connect_with_port(&ws_url, debug_port).await?;
         cdp.enable_core_domains().await?;
         Ok(Self {
             session_id,
@@ -57,10 +58,19 @@ impl WebAdapter {
 #[async_trait]
 impl PlatformAdapter for WebAdapter {
     async fn navigate(&self, url: &str) -> OcResult<()> {
-        self.cdp
-            .send("Page.navigate", json!({ "url": url }))
-            .await?;
-        Ok(())
+        // Page.navigate can time out in headed mode; location.href gives the same effect.
+        match self.cdp.send("Page.navigate", json!({ "url": url })).await {
+            Ok(_) => Ok(()),
+            Err(OpenCritiqError::Timeout(_)) => {
+                let expr = format!(
+                    "(() => {{ window.location.href = {}; return window.location.href; }})()",
+                    js_string_literal(url)
+                );
+                crate::diagnostics::evaluate_js(&self.cdp, &expr).await?;
+                Ok(())
+            }
+            Err(e) => Err(e),
+        }
     }
 
     async fn get_ui_tree(&self) -> OcResult<UiTreeSnapshot> {

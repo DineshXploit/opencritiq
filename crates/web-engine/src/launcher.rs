@@ -116,31 +116,36 @@ impl LaunchedBrowser {
     }
 
     pub async fn discover_page_ws_url(&self) -> OcResult<String> {
-        let url = format!("http://127.0.0.1:{}/json/list", self.debug_port);
-        let client = reqwest::Client::new();
-        for _ in 0..30 {
-            if let Ok(resp) = client.get(&url).send().await {
-                if let Ok(targets) = resp.json::<Vec<serde_json::Value>>().await {
-                    if let Some(ws) = targets
-                        .iter()
-                        .find(|t| t.get("type").and_then(|v| v.as_str()) == Some("page"))
-                        .and_then(|t| t.get("webSocketDebuggerUrl").and_then(|v| v.as_str()))
-                    {
-                        return Ok(ws.to_string());
-                    }
-                }
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-        }
-        Err(OpenCritiqError::Timeout(
-            "Timed out waiting for Chromium CDP endpoint".into(),
-        ))
+        discover_page_ws_url(self.debug_port).await
     }
 
     pub async fn shutdown(mut self) {
         let _ = self.child.kill().await;
         let _ = std::fs::remove_dir_all(&self.user_data_dir);
     }
+}
+
+/// Polls a local Chromium debug port until a page target exposes its CDP WebSocket URL.
+pub async fn discover_page_ws_url(debug_port: u16) -> OcResult<String> {
+    let url = format!("http://127.0.0.1:{}/json/list", debug_port);
+    let client = reqwest::Client::new();
+    for _ in 0..30 {
+        if let Ok(resp) = client.get(&url).send().await {
+            if let Ok(targets) = resp.json::<Vec<serde_json::Value>>().await {
+                if let Some(ws) = targets
+                    .iter()
+                    .find(|t| t.get("type").and_then(|v| v.as_str()) == Some("page"))
+                    .and_then(|t| t.get("webSocketDebuggerUrl").and_then(|v| v.as_str()))
+                {
+                    return Ok(ws.to_string());
+                }
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+    Err(OpenCritiqError::Timeout(
+        "Timed out waiting for Chromium CDP endpoint".into(),
+    ))
 }
 
 /// Binds to 127.0.0.1:0 to reserve a free local TCP port for isolated Chromium sessions.
