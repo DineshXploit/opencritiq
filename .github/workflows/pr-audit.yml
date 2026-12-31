@@ -1,0 +1,17 @@
+name: PR Site Audit
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build OpenCritiq MCP
+        run: cargo build --release -p mcp-server
+      - name: Verify MCP tool catalog
+        run: |
+          echo '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | ./target/release/opencritiq-mcp stdio
