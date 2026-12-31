@@ -58,11 +58,6 @@ const A11Y_AUDIT_SCRIPT: &str = r#"(() => {
   return { violationCount: violations.length, violations, engine: 'opencritiq-builtin-dom-a11y' };
 })()"#;
 
-/// Encodes text as a safe JavaScript string literal for Runtime.evaluate expressions.
-pub fn js_string_literal(text: &str) -> String {
-    serde_json::to_string(text).unwrap_or_else(|_| "\"\"".to_string())
-}
-
 pub async fn evaluate_js(cdp: &CdpClient, expression: &str) -> OcResult<Value> {
     let res = cdp
         .send(

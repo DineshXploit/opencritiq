@@ -47,7 +47,17 @@ pub fn list_tool_definitions() -> Value {
         ),
         tool(
             "get_live_view",
-            "Capture the live viewport frame (base64 PNG).",
+            "Return buffered screencast frame if active, else capture PNG.",
+            session_id_schema()
+        ),
+        tool(
+            "start_screencast",
+            "Start Chrome Page.startScreencast live frame buffering.",
+            session_id_schema()
+        ),
+        tool(
+            "stop_screencast",
+            "Stop active screencast and clear buffer.",
             session_id_schema()
         ),
         tool(
@@ -305,7 +315,7 @@ pub fn list_tool_definitions() -> Value {
             "run_autonomous_goal",
             "Run bounded autonomous agent loop using an OpenAI-compatible/Ollama LLM endpoint.",
             json!({
-                "type": "object", "required": ["sessionId", "goal", "llmEndpoint", "model"],
+                "type": "object", "required": ["sessionId", "goal"],
                 "properties": { "sessionId": { "type": "string" }, "goal": { "type": "string" }, "llmEndpoint": { "type": "string" }, "model": { "type": "string" }, "maxSteps": { "type": "integer" }, "dryRun": { "type": "boolean" } }
             })
         ),
@@ -420,6 +430,16 @@ pub async fn call_tool(
         "get_live_view" => {
             let sid = str_arg("sessionId")?;
             Ok(serde_json::to_value(manager.get_live_frame(&sid).await?).unwrap())
+        }
+        "start_screencast" => {
+            let sid = str_arg("sessionId")?;
+            manager.start_screencast(&sid).await?;
+            Ok(json!({ "success": true, "streaming": true }))
+        }
+        "stop_screencast" => {
+            let sid = str_arg("sessionId")?;
+            manager.stop_screencast(&sid).await?;
+            Ok(json!({ "success": true, "streaming": false }))
         }
         "get_ui_tree" => {
             let sid = str_arg("sessionId")?;
@@ -743,8 +763,6 @@ pub async fn call_tool(
         "run_autonomous_goal" => {
             let sid = str_arg("sessionId")?;
             let goal = str_arg("goal")?;
-            let endpoint = str_arg("llmEndpoint")?;
-            let model = str_arg("model")?;
             let cfg = agent_loop::LoopConfig {
                 max_steps: args.get("maxSteps").and_then(|v| v.as_u64()).unwrap_or(12) as usize,
                 stuck_threshold: 3,
@@ -753,9 +771,16 @@ pub async fn call_tool(
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false),
             };
-            let planner = agent_loop::OpenAiCompatiblePlanner::new(endpoint, model, None);
-            let report =
-                agent_loop::run_autonomous_loop(manager, &sid, &goal, &planner, cfg).await?;
+            let report = if let (Some(endpoint), Some(model)) = (
+                args.get("llmEndpoint").and_then(|v| v.as_str()),
+                args.get("model").and_then(|v| v.as_str()),
+            ) {
+                let planner = agent_loop::OpenAiCompatiblePlanner::new(endpoint, model, None);
+                agent_loop::run_autonomous_loop(manager, &sid, &goal, &planner, cfg).await?
+            } else {
+                let planner = agent_loop::HeuristicPlanner;
+                agent_loop::run_autonomous_loop(manager, &sid, &goal, &planner, cfg).await?
+            };
             Ok(serde_json::to_value(report).unwrap())
         }
         other => Err(OpenCritiqError::Validation(format!(

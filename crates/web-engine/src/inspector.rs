@@ -11,7 +11,7 @@ use shared_types::{
 /// combining DOM geometry, semantic roles, Shadow DOM traversal, computed styles,
 /// and custom-rendered (<canvas>/WebGL/iframe) detection.
 const EXTRACT_UI_SCRIPT: &str = r#"(() => {
-  const MAX_NODES = 600;
+  const MAX_NODES = 1500;
   const nodes = [];
   const idMap = new WeakMap();
   let seq = 1;

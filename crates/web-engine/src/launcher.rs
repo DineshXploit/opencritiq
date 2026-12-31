@@ -96,6 +96,9 @@ impl LaunchedBrowser {
             .arg("--no-default-browser-check")
             .arg("--disable-background-networking")
             .arg("--disable-sync")
+            .arg("--disable-dev-shm-usage")
+            .arg("--disable-renderer-backgrounding")
+            .arg("--disable-background-timer-throttling")
             .arg("--window-size=1280,800")
             .stdout(Stdio::null())
             .stderr(Stdio::null());

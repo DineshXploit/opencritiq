@@ -219,12 +219,28 @@ pub async fn run_allowlisted_command(
             program, ALLOWED_COMMANDS
         )));
     }
-    let out = Command::new(program)
-        .args(args)
+    let mut cmd = if cfg!(windows) && matches!(program, "npm" | "npx" | "tsc" | "vercel") {
+        let mut c = Command::new("cmd");
+        c.arg("/C").arg(program).args(args);
+        c
+    } else {
+        let mut c = Command::new(program);
+        c.args(args);
+        c
+    };
+    let out = cmd
         .current_dir(repo_root)
         .output()
         .await
-        .map_err(|e| OpenCritiqError::Adapter(format!("Failed to run '{}': {}", program, e)))?;
+        .map_err(|e| {
+            if program == "git" && e.kind() == std::io::ErrorKind::NotFound {
+                OpenCritiqError::DependencyMissing(
+                    "git is not installed or not on PATH — install Git (or portable Git) and add it to PATH.".into(),
+                )
+            } else {
+                OpenCritiqError::Adapter(format!("Failed to run '{}': {}", program, e))
+            }
+        })?;
     Ok(CommandOutput {
         program: program.into(),
         args: args.to_vec(),

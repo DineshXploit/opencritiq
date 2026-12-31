@@ -1,52 +1,6 @@
 use crate::cdp::CdpClient;
-use crate::diagnostics::{evaluate_js, js_string_literal};
-use serde_json::{json, Value};
+use serde_json::json;
 use shared_types::{ActionKind, ActionRequest, ActionResult, Bounds, OcResult, OpenCritiqError};
-
-/// Runs in the page. Sets the value of the focused input/textarea through the
-/// native prototype setter and fires `input` + `change`, so React/Vue controlled
-/// inputs pick up the new value. Falls back to `execCommand` for contenteditable.
-const SET_FOCUSED_VALUE_SCRIPT: &str = r#"(() => {
-  const text = __TEXT__;
-  const el = document.activeElement;
-  if (!el) return { handled: false, reason: 'no active element' };
-  const tag = el.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA') {
-    const proto = tag === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    const desc = Object.getOwnPropertyDescriptor(proto, 'value');
-    if (!desc || !desc.set || !desc.get) return { handled: false, reason: 'no native value setter' };
-    let current = '';
-    try { current = desc.get.call(el) || ''; } catch (e) { return { handled: false, reason: 'value read failed' }; }
-    let start = null, end = null;
-    try { start = el.selectionStart; end = el.selectionEnd; } catch (e) {}
-    if (typeof start !== 'number' || typeof end !== 'number') {
-      start = current.length; end = current.length;
-    }
-    const next = current.slice(0, start) + text + current.slice(end);
-    try {
-      el.focus();
-      desc.set.call(el, next);
-    } catch (e) {
-      return { handled: false, reason: 'value write failed' };
-    }
-    const caret = start + text.length;
-    try { el.setSelectionRange(caret, caret); } catch (e) {}
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-    return { handled: true, mode: 'native-setter', value: next };
-  }
-  if (el.isContentEditable) {
-    el.focus();
-    let ok = false;
-    try { ok = document.execCommand('insertText', false, text); } catch (e) {}
-    if (!ok) {
-      el.textContent = (el.textContent || '') + text;
-      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
-    }
-    return { handled: true, mode: 'contenteditable' };
-  }
-  return { handled: false, reason: 'active element is not editable' };
-})()"#;
 
 pub async fn execute_web_action(
     cdp: &CdpClient,
@@ -61,8 +15,26 @@ pub async fn execute_web_action(
 
     match req.action {
         ActionKind::Click | ActionKind::Tap => {
-            dispatch_mouse_click(cdp, x, y, 1).await?;
-            Ok(ok_result(req, format!("Clicked at ({:.1}, {:.1})", x, y)))
+            let (cx, cy) = if y < 0.0 || x < 0.0 {
+                // Element appears off-screen; scroll smoothly into view before clicking.
+                let scroll_js = format!(
+                    "window.scrollBy({{ left: {}, top: {}, behavior: 'instant' }}); true",
+                    x.min(0.0),
+                    y.min(0.0) - 80.0
+                );
+                let _ = cdp
+                    .send_with_timeout(
+                        "Runtime.evaluate",
+                        json!({ "expression": scroll_js, "returnByValue": true }),
+                        5,
+                    )
+                    .await;
+                (x.max(1.0), 80.0)
+            } else {
+                (x, y)
+            };
+            dispatch_mouse_click(cdp, cx, cy, 1).await?;
+            Ok(ok_result(req, format!("Clicked at ({:.1}, {:.1})", cx, cy)))
         }
         ActionKind::DoubleClick | ActionKind::DoubleTap => {
             dispatch_mouse_click(cdp, x, y, 2).await?;
@@ -81,25 +53,58 @@ pub async fn execute_web_action(
         }
         ActionKind::TypeText => {
             let text = req.text.as_deref().unwrap_or("");
+            let encoded_text = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".to_string());
             if target_bounds.is_some() {
-                dispatch_mouse_click(cdp, x, y, 1).await?;
-                // Give focus/React handlers a moment to settle before writing the value.
-                tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+                let _ = dispatch_mouse_click(cdp, x, y, 1).await;
             }
-            let handled = try_set_focused_value(cdp, text).await?;
-            if handled {
-                Ok(ok_result(
-                    req,
-                    format!("Typed {} characters", text.chars().count()),
-                ))
-            } else {
+            // React/Vue controlled-input safe setter: uses native prototype setter + bubbling input/change events.
+            let script = format!(
+                r#"(() => {{
+                    const el = document.activeElement;
+                    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {{
+                        const proto = el.tagName === 'TEXTAREA'
+                            ? window.HTMLTextAreaElement.prototype
+                            : window.HTMLInputElement.prototype;
+                        const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+                        if (setter) {{
+                            setter.call(el, {text});
+                        }} else {{
+                            el.value = {text};
+                        }}
+                        el.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                        el.dispatchEvent(new Event('change', {{ bubbles: true }}));
+                        return el.value === {text};
+                    }}
+                    return false;
+                }})()"#,
+                text = encoded_text
+            );
+            let used_native = cdp
+                .send_with_timeout(
+                    "Runtime.evaluate",
+                    json!({ "expression": script, "returnByValue": true }),
+                    10,
+                )
+                .await
+                .ok()
+                .and_then(|r| r.pointer("/result/value").and_then(|v| v.as_bool()))
+                .unwrap_or(false);
+            if !used_native {
                 cdp.send("Input.insertText", json!({ "text": text }))
                     .await?;
-                Ok(ok_result(
-                    req,
-                    format!("Inserted {} characters", text.len()),
-                ))
             }
+            Ok(ok_result(
+                req,
+                format!(
+                    "Inserted {} characters ({})",
+                    text.len(),
+                    if used_native {
+                        "native setter + events"
+                    } else {
+                        "CDP insertText"
+                    }
+                ),
+            ))
         }
         ActionKind::PressKey => {
             let key = req.key.as_deref().ok_or_else(|| {
@@ -120,38 +125,33 @@ pub async fn execute_web_action(
         ActionKind::Scroll | ActionKind::Swipe => {
             let dx = req.delta_x.unwrap_or(0.0);
             let dy = req.delta_y.unwrap_or(300.0);
-            match cdp
-                .send(
+            let wheel_res = cdp
+                .send_with_timeout(
                     "Input.dispatchMouseEvent",
-                    json!({
-                        "type": "mouseWheel",
-                        "x": x,
-                        "y": y,
-                        "deltaX": dx,
-                        "deltaY": dy
-                    }),
+                    json!({ "type": "mouseWheel", "x": x, "y": y, "deltaX": dx, "deltaY": dy }),
+                    5,
                 )
-                .await
-            {
-                Ok(_) => Ok(ok_result(
+                .await;
+            if wheel_res.is_err() {
+                // Headed Chromium fallback when mouseWheel stalls.
+                let js = format!(
+                    "window.scrollBy({{ left: {}, top: {}, behavior: 'instant' }}); true",
+                    dx, dy
+                );
+                cdp.send(
+                    "Runtime.evaluate",
+                    json!({ "expression": js, "returnByValue": true }),
+                )
+                .await?;
+                return Ok(ok_result(
                     req,
-                    format!("Scrolled by ({:.1}, {:.1})", dx, dy),
-                )),
-                // Input.dispatchMouseEvent can time out in headed mode; scroll via JS instead.
-                Err(OpenCritiqError::Timeout(_)) => {
-                    let expr = format!(
-                        "(() => {{ window.scrollBy({}, {}); return {{ x: window.scrollX, y: window.scrollY }}; }})()",
-                        js_number(dx),
-                        js_number(dy)
-                    );
-                    evaluate_js(cdp, &expr).await?;
-                    Ok(ok_result(
-                        req,
-                        format!("Scrolled by ({:.1}, {:.1})", dx, dy),
-                    ))
-                }
-                Err(e) => Err(e),
+                    format!("Scrolled by ({:.1}, {:.1}) via JS fallback", dx, dy),
+                ));
             }
+            Ok(ok_result(
+                req,
+                format!("Scrolled by ({:.1}, {:.1})", dx, dy),
+            ))
         }
         ActionKind::DragAndDrop => {
             let ex = req.end_x.unwrap_or(x);
@@ -187,40 +187,29 @@ pub async fn execute_web_action(
         }
         ActionKind::Navigate => {
             let url = req.url_or_package.as_deref().unwrap_or("");
-            match cdp.send("Page.navigate", json!({ "url": url })).await {
-                Ok(_) => Ok(ok_result(req, format!("Navigated to {}", url))),
-                Err(OpenCritiqError::Timeout(_)) => {
-                    let expr = format!(
-                        "(() => {{ window.location.href = {}; return window.location.href; }})()",
-                        js_string_literal(url)
-                    );
-                    evaluate_js(cdp, &expr).await?;
-                    Ok(ok_result(req, format!("Navigated to {}", url)))
-                }
-                Err(e) => Err(e),
+            if cdp
+                .send_with_timeout("Page.navigate", json!({ "url": url }), 10)
+                .await
+                .is_err()
+            {
+                let encoded_url = serde_json::to_string(url).unwrap_or_else(|_| "\"\"".to_string());
+                let js = format!("location.href = {}; true", encoded_url);
+                cdp.send(
+                    "Runtime.evaluate",
+                    json!({ "expression": js, "returnByValue": true }),
+                )
+                .await?;
+                return Ok(ok_result(
+                    req,
+                    format!("Navigated to {} via location.href fallback", url),
+                ));
             }
+            Ok(ok_result(req, format!("Navigated to {}", url)))
         }
         other => Err(OpenCritiqError::Validation(format!(
             "Action {:?} is not supported on Web platform",
             other
         ))),
-    }
-}
-
-async fn try_set_focused_value(cdp: &CdpClient, text: &str) -> OcResult<bool> {
-    let script = SET_FOCUSED_VALUE_SCRIPT.replace("__TEXT__", &js_string_literal(text));
-    let res: Value = evaluate_js(cdp, &script).await?;
-    Ok(res
-        .get("handled")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false))
-}
-
-fn js_number(v: f64) -> String {
-    if v.is_finite() {
-        v.to_string()
-    } else {
-        "0".into()
     }
 }
 

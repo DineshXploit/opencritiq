@@ -42,4 +42,12 @@ pub trait PlatformAdapter: Send + Sync {
             "run_a11y_audit is only supported on Web sessions".into(),
         ))
     }
+    async fn start_screencast(&self) -> OcResult<()> {
+        Err(OpenCritiqError::Validation(
+            "start_screencast is only supported on Web sessions".into(),
+        ))
+    }
+    async fn stop_screencast(&self) -> OcResult<()> {
+        Ok(())
+    }
 }

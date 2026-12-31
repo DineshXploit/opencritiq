@@ -168,6 +168,7 @@ impl SessionManager {
         adapter.navigate(url).await?;
         if let Some(entry) = self.sessions.write().await.get_mut(session_id) {
             entry.info.target = Some(url.to_string());
+            entry.last_snapshot = None;
             entry.info.updated_at = Utc::now().to_rfc3339();
         }
         self.events.emit(
@@ -239,7 +240,18 @@ impl SessionManager {
         session_id: &str,
         query: &NodeQuery,
     ) -> OcResult<Vec<UiNode>> {
-        let snapshot = self.get_ui_tree(session_id).await?;
+        let cached = {
+            let guard = self.sessions.read().await;
+            guard
+                .get(session_id)
+                .ok_or_else(|| OpenCritiqError::SessionNotFound(session_id.into()))?
+                .last_snapshot
+                .clone()
+        };
+        let snapshot = match cached {
+            Some(s) => s,
+            None => self.get_ui_tree(session_id).await?,
+        };
         Ok(filter_nodes(&snapshot, query))
     }
 
@@ -454,6 +466,30 @@ impl SessionManager {
                 .clone()
         };
         adapter.get_perf_metrics().await
+    }
+
+    pub async fn start_screencast(&self, session_id: &str) -> OcResult<()> {
+        let adapter = {
+            let guard = self.sessions.read().await;
+            guard
+                .get(session_id)
+                .ok_or_else(|| OpenCritiqError::SessionNotFound(session_id.into()))?
+                .adapter
+                .clone()
+        };
+        adapter.start_screencast().await
+    }
+
+    pub async fn stop_screencast(&self, session_id: &str) -> OcResult<()> {
+        let adapter = {
+            let guard = self.sessions.read().await;
+            guard
+                .get(session_id)
+                .ok_or_else(|| OpenCritiqError::SessionNotFound(session_id.into()))?
+                .adapter
+                .clone()
+        };
+        adapter.stop_screencast().await
     }
 
     pub async fn run_a11y_audit(&self, session_id: &str) -> OcResult<shared_types::A11yReport> {

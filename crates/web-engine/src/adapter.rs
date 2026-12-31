@@ -1,5 +1,4 @@
 use crate::cdp::CdpClient;
-use crate::diagnostics::js_string_literal;
 use crate::inspector::{capture_animations, capture_ui_snapshot, inject_highlight_overlay};
 use crate::interaction::execute_web_action;
 use crate::launcher::LaunchedBrowser;
@@ -58,19 +57,22 @@ impl WebAdapter {
 #[async_trait]
 impl PlatformAdapter for WebAdapter {
     async fn navigate(&self, url: &str) -> OcResult<()> {
-        // Page.navigate can time out in headed mode; location.href gives the same effect.
-        match self.cdp.send("Page.navigate", json!({ "url": url })).await {
-            Ok(_) => Ok(()),
-            Err(OpenCritiqError::Timeout(_)) => {
-                let expr = format!(
-                    "(() => {{ window.location.href = {}; return window.location.href; }})()",
-                    js_string_literal(url)
-                );
-                crate::diagnostics::evaluate_js(&self.cdp, &expr).await?;
-                Ok(())
-            }
-            Err(e) => Err(e),
+        if self
+            .cdp
+            .send_with_timeout("Page.navigate", json!({ "url": url }), 10)
+            .await
+            .is_err()
+        {
+            let encoded_url = serde_json::to_string(url).unwrap_or_else(|_| "\"\"".to_string());
+            let js = format!("location.href = {}; true", encoded_url);
+            self.cdp
+                .send(
+                    "Runtime.evaluate",
+                    json!({ "expression": js, "returnByValue": true }),
+                )
+                .await?;
         }
+        Ok(())
     }
 
     async fn get_ui_tree(&self) -> OcResult<UiTreeSnapshot> {
@@ -79,6 +81,17 @@ impl PlatformAdapter for WebAdapter {
     }
 
     async fn get_live_frame(&self) -> OcResult<LiveFrame> {
+        if let Some((data_base64, width, height)) = self.cdp.latest_screencast_frame().await {
+            return Ok(LiveFrame {
+                session_id: self.session_id.clone(),
+                platform: Platform::Web,
+                mime_type: "image/jpeg".into(),
+                data_base64,
+                width,
+                height,
+                captured_at: Utc::now().to_rfc3339(),
+            });
+        }
         let res = self
             .cdp
             .send("Page.captureScreenshot", json!({ "format": "png" }))
@@ -167,5 +180,13 @@ impl PlatformAdapter for WebAdapter {
 
     async fn run_a11y_audit(&self) -> OcResult<shared_types::A11yReport> {
         crate::diagnostics::run_a11y_audit(&self.cdp).await
+    }
+
+    async fn start_screencast(&self) -> OcResult<()> {
+        self.cdp.start_screencast().await
+    }
+
+    async fn stop_screencast(&self) -> OcResult<()> {
+        self.cdp.stop_screencast().await
     }
 }

@@ -272,3 +272,43 @@ pub async fn run_autonomous_loop(
         steps,
     })
 }
+
+/// Built-in zero-LLM rule-based planner fallback (works without API key or Ollama).
+pub struct HeuristicPlanner;
+
+#[async_trait]
+impl AgentPlanner for HeuristicPlanner {
+    async fn decide(
+        &self,
+        goal: &str,
+        tree: &CompactUiTree,
+        history: &[RecordedStep],
+    ) -> OcResult<AgentDecision> {
+        let goal_l = goal.to_lowercase();
+        if history.len() >= 3 {
+            return Ok(AgentDecision::Done {
+                summary: format!(
+                    "Heuristic exploration completed ({} steps, {} visible nodes).",
+                    history.len(),
+                    tree.included_nodes
+                ),
+            });
+        }
+        if let Some(target) = tree
+            .nodes
+            .iter()
+            .find(|n| n.clickable && !n.name.is_empty() && goal_l.contains(&n.name.to_lowercase()))
+        {
+            return Ok(AgentDecision::Act {
+                action: ActionKind::Click,
+                element_id: Some(target.id.clone()),
+                text: None,
+                key: None,
+                reasoning: format!("Matched clickable element '{}' from goal", target.name),
+            });
+        }
+        Ok(AgentDecision::Done {
+            summary: format!("Inspected {} visible/interactive elements (no exact clickable match found for heuristic click).", tree.included_nodes),
+        })
+    }
+}

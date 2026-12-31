@@ -50,9 +50,38 @@ pub async fn run_stdio_server(manager: SessionManager, config: AppConfig) -> std
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "serverInfo": { "name": "opencritiq-mcp", "version": env!("CARGO_PKG_VERSION") },
-                    "capabilities": { "tools": {} }
+                    "capabilities": { "tools": {}, "resources": {} }
                 }
             }),
+            "resources/list" => json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "result": {
+                    "resources": [
+                        { "uri": "oc://sessions", "name": "Active OpenCritiq Sessions", "mimeType": "application/json" },
+                        { "uri": "oc://events", "name": "Recent OpenCritiq Events", "mimeType": "application/json" }
+                    ]
+                }
+            }),
+            "resources/read" => {
+                let uri = params.get("uri").and_then(|v| v.as_str()).unwrap_or("");
+                let payload = match uri {
+                    "oc://sessions" => serde_json::to_string_pretty(&manager.list_sessions().await)
+                        .unwrap_or_default(),
+                    "oc://events" => {
+                        serde_json::to_string_pretty(&manager.events().recent(None, 100))
+                            .unwrap_or_default()
+                    }
+                    _ => "{}".to_string(),
+                };
+                json!({
+                    "jsonrpc": "2.0",
+                    "id": id,
+                    "result": {
+                        "contents": [{ "uri": uri, "mimeType": "application/json", "text": payload }]
+                    }
+                })
+            }
             "tools/list" => json!({
                 "jsonrpc": "2.0",
                 "id": id,

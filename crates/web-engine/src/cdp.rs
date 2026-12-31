@@ -11,7 +11,6 @@ use tokio_tungstenite::{connect_async, tungstenite::Message};
 
 const MAX_BUFFER: usize = 300;
 const MAX_PENDING_REQS: usize = 512;
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 const RECONNECT_ATTEMPTS: u32 = 2;
 const RECONNECT_DELAY: Duration = Duration::from_millis(300);
 
@@ -27,6 +26,7 @@ const CORE_DOMAINS: [&str; 7] = [
 
 type PendingMap = Arc<Mutex<HashMap<u64, oneshot::Sender<OcResult<Value>>>>>;
 type LogBuffer<T> = Arc<Mutex<VecDeque<T>>>;
+type ScreencastFrame = Arc<Mutex<Option<(String, u32, u32)>>>;
 
 struct Connection {
     tx: mpsc::Sender<String>,
@@ -43,6 +43,7 @@ pub struct CdpClient {
     next_id: Arc<AtomicU64>,
     console_logs: LogBuffer<ConsoleLogEntry>,
     network_failures: LogBuffer<NetworkFailureEntry>,
+    latest_screencast: ScreencastFrame,
 }
 
 impl CdpClient {
@@ -62,7 +63,14 @@ impl CdpClient {
             Arc::new(Mutex::new(VecDeque::with_capacity(MAX_BUFFER)));
         let network_failures: LogBuffer<NetworkFailureEntry> =
             Arc::new(Mutex::new(VecDeque::with_capacity(MAX_BUFFER)));
-        let conn = build_connection(ws_url, console_logs.clone(), network_failures.clone()).await?;
+        let latest_screencast: ScreencastFrame = Arc::new(Mutex::new(None));
+        let conn = build_connection(
+            ws_url,
+            console_logs.clone(),
+            network_failures.clone(),
+            latest_screencast.clone(),
+        )
+        .await?;
         Ok(Self {
             conn: Arc::new(RwLock::new(Arc::new(conn))),
             ws_url: Arc::new(Mutex::new(ws_url.to_string())),
@@ -71,13 +79,31 @@ impl CdpClient {
             next_id: Arc::new(AtomicU64::new(1)),
             console_logs,
             network_failures,
+            latest_screencast,
         })
     }
 
+    pub fn is_alive(&self) -> bool {
+        // `try_read` avoids blocking; if the lock is busy, report alive and let send decide.
+        match self.conn.try_read() {
+            Ok(guard) => guard.alive.load(Ordering::Relaxed),
+            Err(_) => true,
+        }
+    }
+
     pub async fn send(&self, method: &str, params: Value) -> OcResult<Value> {
+        self.send_with_timeout(method, params, 25).await
+    }
+
+    pub async fn send_with_timeout(
+        &self,
+        method: &str,
+        params: Value,
+        timeout_secs: u64,
+    ) -> OcResult<Value> {
         let mut reconnected = false;
         loop {
-            match self.send_once(method, params.clone()).await {
+            match self.send_once(method, params.clone(), timeout_secs).await {
                 Ok(v) => return Ok(v),
                 Err(OpenCritiqError::ConnectionLost(msg)) if !reconnected => {
                     reconnected = true;
@@ -93,11 +119,11 @@ impl CdpClient {
         }
     }
 
-    async fn send_once(&self, method: &str, params: Value) -> OcResult<Value> {
+    async fn send_once(&self, method: &str, params: Value, timeout_secs: u64) -> OcResult<Value> {
         let conn = self.conn.read().await.clone();
-        if !conn.alive.load(Ordering::SeqCst) {
+        if !conn.alive.load(Ordering::Relaxed) {
             return Err(OpenCritiqError::ConnectionLost(
-                "CDP connection closed".into(),
+                "CDP session disconnected; reconnect required".into(),
             ));
         }
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
@@ -112,13 +138,13 @@ impl CdpClient {
 
         if conn.tx.send(payload.to_string()).await.is_err() {
             conn.pending.lock().await.remove(&id);
-            conn.alive.store(false, Ordering::SeqCst);
+            conn.alive.store(false, Ordering::Relaxed);
             return Err(OpenCritiqError::ConnectionLost(
                 "CDP writer task closed".into(),
             ));
         }
 
-        match tokio::time::timeout(REQUEST_TIMEOUT, resp_rx).await {
+        match tokio::time::timeout(Duration::from_secs(timeout_secs), resp_rx).await {
             Ok(Ok(res)) => res,
             Ok(Err(_)) => Err(OpenCritiqError::ConnectionLost(
                 "CDP response channel dropped".into(),
@@ -126,8 +152,8 @@ impl CdpClient {
             Err(_) => {
                 conn.pending.lock().await.remove(&id);
                 Err(OpenCritiqError::Timeout(format!(
-                    "CDP method '{}' timed out",
-                    method
+                    "CDP method '{}' timed out after {}s",
+                    method, timeout_secs
                 )))
             }
         }
@@ -137,7 +163,7 @@ impl CdpClient {
         let _guard = self.reconnect_lock.lock().await;
         {
             let conn = self.conn.read().await.clone();
-            if conn.alive.load(Ordering::SeqCst) {
+            if conn.alive.load(Ordering::Relaxed) {
                 return Ok(());
             }
         }
@@ -166,6 +192,7 @@ impl CdpClient {
                 &ws_url,
                 self.console_logs.clone(),
                 self.network_failures.clone(),
+                self.latest_screencast.clone(),
             )
             .await
             {
@@ -174,7 +201,7 @@ impl CdpClient {
                     // Re-enable domains on the fresh connection; ignore individual failures.
                     for domain in CORE_DOMAINS {
                         let _ = self
-                            .send_once(&format!("{}.enable", domain), json!({}))
+                            .send_once(&format!("{}.enable", domain), json!({}), 10)
                             .await;
                     }
                     return Ok(());
@@ -206,12 +233,32 @@ impl CdpClient {
     pub async fn network_failures(&self) -> Vec<NetworkFailureEntry> {
         self.network_failures.lock().await.iter().cloned().collect()
     }
+
+    pub async fn start_screencast(&self) -> OcResult<()> {
+        self.send(
+            "Page.startScreencast",
+            json!({ "format": "jpeg", "quality": 70, "maxWidth": 1280, "maxHeight": 720, "everyNthFrame": 1 }),
+        )
+        .await?;
+        Ok(())
+    }
+
+    pub async fn stop_screencast(&self) -> OcResult<()> {
+        *self.latest_screencast.lock().await = None;
+        let _ = self.send("Page.stopScreencast", json!({})).await;
+        Ok(())
+    }
+
+    pub async fn latest_screencast_frame(&self) -> Option<(String, u32, u32)> {
+        self.latest_screencast.lock().await.clone()
+    }
 }
 
 async fn build_connection(
     ws_url: &str,
     console_logs: LogBuffer<ConsoleLogEntry>,
     network_failures: LogBuffer<NetworkFailureEntry>,
+    latest_screencast: ScreencastFrame,
 ) -> OcResult<Connection> {
     let (ws_stream, _) = connect_async(ws_url)
         .await
@@ -221,20 +268,23 @@ async fn build_connection(
     let pending: PendingMap = Arc::new(Mutex::new(HashMap::new()));
     let alive = Arc::new(AtomicBool::new(true));
 
-    let writer_alive = alive.clone();
+    let alive_writer = alive.clone();
     tokio::spawn(async move {
         while let Some(msg) = rx.recv().await {
             if write.send(Message::Text(msg)).await.is_err() {
                 break;
             }
         }
-        writer_alive.store(false, Ordering::SeqCst);
+        alive_writer.store(false, Ordering::Relaxed);
     });
 
     let pending_reader = pending.clone();
     let logs_reader = console_logs;
     let net_reader = network_failures;
-    let reader_alive = alive.clone();
+    let sc_reader = latest_screencast;
+    let ack_tx = tx.clone();
+    let ack_id = Arc::new(AtomicU64::new(900_000));
+    let alive_reader = alive.clone();
     tokio::spawn(async move {
         let mut request_meta: HashMap<String, (String, String)> = HashMap::new();
         while let Some(Ok(Message::Text(text))) = read.next().await {
@@ -332,6 +382,26 @@ async fn build_connection(
                         });
                     }
                 }
+                Some("Page.screencastFrame") => {
+                    if let Some(params) = val.get("params") {
+                        if let Some(data) = params.get("data").and_then(|v| v.as_str()) {
+                            let w = params
+                                .pointer("/metadata/deviceWidth")
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or(1280) as u32;
+                            let h = params
+                                .pointer("/metadata/deviceHeight")
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or(720) as u32;
+                            *sc_reader.lock().await = Some((data.to_string(), w, h));
+                        }
+                        if let Some(session_id) = params.get("sessionId").and_then(|v| v.as_u64()) {
+                            let aid = ack_id.fetch_add(1, Ordering::Relaxed);
+                            let ack = json!({ "id": aid, "method": "Page.screencastFrameAck", "params": { "sessionId": session_id } });
+                            let _ = ack_tx.try_send(ack.to_string());
+                        }
+                    }
+                }
                 Some("Network.loadingFinished") => {
                     if let Some(rid) = val.pointer("/params/requestId").and_then(|v| v.as_str()) {
                         request_meta.remove(rid);
@@ -373,7 +443,7 @@ async fn build_connection(
                 _ => {}
             }
         }
-        reader_alive.store(false, Ordering::SeqCst);
+        alive_reader.store(false, Ordering::Relaxed);
         let mut guard = pending_reader.lock().await;
         for (_, sender) in guard.drain() {
             let _ = sender.send(Err(OpenCritiqError::ConnectionLost(
