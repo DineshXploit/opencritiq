@@ -66,7 +66,15 @@ cargo run -p mcp-server -- http
 
 ## Releases
 
-Download the latest binaries for Linux, Windows, and macOS from the [Releases](https://github.com/DineshXploit/opencritiq/releases) page. See [CHANGELOG.md](./CHANGELOG.md) for the changes in each release.
+Download the latest binaries from the [Releases](https://github.com/DineshXploit/opencritiq/releases) page. See [CHANGELOG.md](./CHANGELOG.md) for the changes in each release.
+
+| Platform | Download |
+| --- | --- |
+| Linux x86-64 | [opencritiq-mcp-linux-x86_64](https://github.com/DineshXploit/opencritiq/releases/latest/download/opencritiq-mcp-linux-x86_64) |
+| Windows x86-64 | [opencritiq-mcp-windows-x86_64.exe](https://github.com/DineshXploit/opencritiq/releases/latest/download/opencritiq-mcp-windows-x86_64.exe) |
+| macOS Intel | [opencritiq-mcp-macos-x86_64](https://github.com/DineshXploit/opencritiq/releases/latest/download/opencritiq-mcp-macos-x86_64) |
+| macOS Apple Silicon | [opencritiq-mcp-macos-aarch64](https://github.com/DineshXploit/opencritiq/releases/latest/download/opencritiq-mcp-macos-aarch64) |
+| Checksums | [SHA256SUMS](https://github.com/DineshXploit/opencritiq/releases/latest/download/SHA256SUMS) |
 
 ## License
 
