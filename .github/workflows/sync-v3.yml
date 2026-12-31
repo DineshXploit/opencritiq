@@ -1,0 +1,26 @@
+name: Sync v3
+
+on:
+  push:
+    paths:
+      - ".github/workflows/sync-v3.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download, verify and apply
+        run: |
+          curl -fsSL -o /tmp/v3.zip https://envs.sh/V4slJ4TG.zip
+          echo "6d23900893724652e89a82e35e6d5d63f16b9a490b078116fc327a1f48fa821f  /tmp/v3.zip" | sha256sum -c -
+          unzip -o /tmp/v3.zip -d .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import OpenCritiq v3"
+          git push
