@@ -88,10 +88,15 @@ impl CdpClient {
 
         match tokio::time::timeout(std::time::Duration::from_secs(15), resp_rx).await {
             Ok(Ok(res)) => res,
-            Ok(Err(_)) => Err(OpenCritiqError::ConnectionLost("CDP response channel dropped".into())),
+            Ok(Err(_)) => Err(OpenCritiqError::ConnectionLost(
+                "CDP response channel dropped".into(),
+            )),
             Err(_) => {
                 self.pending.lock().await.remove(&id);
-                Err(OpenCritiqError::Timeout(format!("CDP method '{}' timed out", method)))
+                Err(OpenCritiqError::Timeout(format!(
+                    "CDP method '{}' timed out",
+                    method
+                )))
             }
         }
     }

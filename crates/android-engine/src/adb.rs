@@ -106,7 +106,10 @@ impl AdbClient {
 
     pub async fn get_device_info(&self, serial: &str) -> OcResult<DeviceInfo> {
         validate_serial(serial)?;
-        let model = self.shell_trim(serial, &["getprop", "ro.product.model"]).await.ok();
+        let model = self
+            .shell_trim(serial, &["getprop", "ro.product.model"])
+            .await
+            .ok();
         let manufacturer = self
             .shell_trim(serial, &["getprop", "ro.product.manufacturer"])
             .await
@@ -153,7 +156,10 @@ impl AdbClient {
     pub async fn dump_ui_xml(&self, serial: &str) -> OcResult<String> {
         validate_serial(serial)?;
         let _ = self
-            .shell_trim(serial, &["uiautomator", "dump", "/sdcard/opencritiq_ui.xml"])
+            .shell_trim(
+                serial,
+                &["uiautomator", "dump", "/sdcard/opencritiq_ui.xml"],
+            )
             .await?;
         let out = self
             .run(&["-s", serial, "shell", "cat", "/sdcard/opencritiq_ui.xml"])
@@ -163,7 +169,8 @@ impl AdbClient {
 
     pub async fn screencap_png(&self, serial: &str) -> OcResult<Vec<u8>> {
         validate_serial(serial)?;
-        self.run(&["-s", serial, "exec-out", "screencap", "-p"]).await
+        self.run(&["-s", serial, "exec-out", "screencap", "-p"])
+            .await
     }
 
     pub async fn tap(&self, serial: &str, x: f64, y: f64) -> OcResult<()> {
@@ -202,13 +209,19 @@ impl AdbClient {
     }
 
     pub async fn keyevent(&self, serial: &str, keycode: &str) -> OcResult<()> {
-        if keycode.is_empty() || !keycode.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        if keycode.is_empty()
+            || !keycode
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+        {
             return Err(OpenCritiqError::Validation(format!(
                 "Invalid Android keycode: {}",
                 keycode
             )));
         }
-        let _ = self.shell_trim(serial, &["input", "keyevent", keycode]).await?;
+        let _ = self
+            .shell_trim(serial, &["input", "keyevent", keycode])
+            .await?;
         Ok(())
     }
 

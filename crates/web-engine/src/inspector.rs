@@ -201,10 +201,19 @@ pub async fn capture_ui_snapshot(
         platform: Platform::Web,
         root_id: val.get("rootId").and_then(|v| v.as_str()).map(Into::into),
         nodes,
-        viewport_width: val.get("viewportWidth").and_then(|v| v.as_f64()).unwrap_or(1280.0),
-        viewport_height: val.get("viewportHeight").and_then(|v| v.as_f64()).unwrap_or(720.0),
+        viewport_width: val
+            .get("viewportWidth")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1280.0),
+        viewport_height: val
+            .get("viewportHeight")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(720.0),
         url_or_activity: val.get("url").and_then(|v| v.as_str()).map(Into::into),
-        loading: val.get("loading").and_then(|v| v.as_bool()).unwrap_or(false),
+        loading: val
+            .get("loading")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false),
         accessibility_warning: val
             .get("accessibilityWarning")
             .and_then(|v| v.as_str())
@@ -236,15 +245,31 @@ pub async fn capture_animations(cdp: &CdpClient, session_id: &str) -> OcResult<A
     let animations: Vec<AnimationRecord> = items
         .into_iter()
         .map(|item| AnimationRecord {
-            id: item.get("id").and_then(|v| v.as_str()).unwrap_or("anim").into(),
+            id: item
+                .get("id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("anim")
+                .into(),
             platform: Platform::Web,
             element_id: None,
-            animation_type: item.get("animationType").and_then(|v| v.as_str()).unwrap_or("css").into(),
-            property: item.get("property").and_then(|v| v.as_str()).unwrap_or("unknown").into(),
+            animation_type: item
+                .get("animationType")
+                .and_then(|v| v.as_str())
+                .unwrap_or("css")
+                .into(),
+            property: item
+                .get("property")
+                .and_then(|v| v.as_str())
+                .unwrap_or("unknown")
+                .into(),
             duration_ms: item.get("durationMs").and_then(|v| v.as_f64()),
             delay_ms: item.get("delayMs").and_then(|v| v.as_f64()),
             easing: item.get("easing").and_then(|v| v.as_str()).map(Into::into),
-            play_state: item.get("playState").and_then(|v| v.as_str()).unwrap_or("running").into(),
+            play_state: item
+                .get("playState")
+                .and_then(|v| v.as_str())
+                .unwrap_or("running")
+                .into(),
             start_bounds: None,
             end_bounds: None,
             opacity_change: None,
@@ -260,7 +285,11 @@ pub async fn capture_animations(cdp: &CdpClient, session_id: &str) -> OcResult<A
     })
 }
 
-pub async fn inject_highlight_overlay(cdp: &CdpClient, bounds: Bounds, label: &str) -> OcResult<()> {
+pub async fn inject_highlight_overlay(
+    cdp: &CdpClient,
+    bounds: Bounds,
+    label: &str,
+) -> OcResult<()> {
     let safe_label = serde_json::to_string(label).unwrap_or_else(|_| "\"\"".to_string());
     let script = format!(
         r#"(() => {{

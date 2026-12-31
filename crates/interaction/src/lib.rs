@@ -1,5 +1,7 @@
 use regex::Regex;
-use shared_types::{ActionKind, ActionRequest, OcResult, OpenCritiqError, SessionPermissions, UiNode};
+use shared_types::{
+    ActionKind, ActionRequest, OcResult, OpenCritiqError, SessionPermissions, UiNode,
+};
 use std::sync::OnceLock;
 
 fn destructive_label_re() -> &'static Regex {
@@ -24,13 +26,16 @@ pub fn validate_action_request(
             }
             let url = req.url_or_package.as_deref().unwrap_or("");
             if url.trim().is_empty() {
-                return Err(OpenCritiqError::Validation("URL is required for navigate action".into()));
+                return Err(OpenCritiqError::Validation(
+                    "URL is required for navigate action".into(),
+                ));
             }
             let lower = url.trim().to_lowercase();
             if lower.starts_with("javascript:") || lower.starts_with("file://") {
-                return Err(OpenCritiqError::PermissionDenied(
-                    format!("Blocked URL scheme in {}", url),
-                ));
+                return Err(OpenCritiqError::PermissionDenied(format!(
+                    "Blocked URL scheme in {}",
+                    url
+                )));
             }
         }
         ActionKind::TypeText => {
@@ -99,8 +104,17 @@ mod tests {
             session_id: "s1".into(),
             action: ActionKind::Click,
             element_id: Some("el1".into()),
-            x: None, y: None, end_x: None, end_y: None, delta_x: None, delta_y: None,
-            text: None, key: None, url_or_package: None, duration_ms: None, timeout_ms: None,
+            x: None,
+            y: None,
+            end_x: None,
+            end_y: None,
+            delta_x: None,
+            delta_y: None,
+            text: None,
+            key: None,
+            url_or_package: None,
+            duration_ms: None,
+            timeout_ms: None,
             confirmed: Some(false),
         };
         let node = UiNode {
@@ -112,11 +126,30 @@ mod tests {
             text: "Delete Account".into(),
             parent_id: None,
             children: vec![],
-            bounds: Bounds { x: 0.0, y: 0.0, width: 100.0, height: 40.0 },
-            state: ElementState { visible: true, enabled: true, clickable: true, ..Default::default() },
-            locator: None, native_class: None, description: None, input_type: None,
-            value: None, redacted: false, source: NodeSource::DomAccessibility, confidence: 1.0,
-            styles: BTreeMap::new(), attributes: BTreeMap::new(), version: 1, custom_rendered: false,
+            bounds: Bounds {
+                x: 0.0,
+                y: 0.0,
+                width: 100.0,
+                height: 40.0,
+            },
+            state: ElementState {
+                visible: true,
+                enabled: true,
+                clickable: true,
+                ..Default::default()
+            },
+            locator: None,
+            native_class: None,
+            description: None,
+            input_type: None,
+            value: None,
+            redacted: false,
+            source: NodeSource::DomAccessibility,
+            confidence: 1.0,
+            styles: BTreeMap::new(),
+            attributes: BTreeMap::new(),
+            version: 1,
+            custom_rendered: false,
         };
         let res = validate_action_request(&req, &SessionPermissions::default(), Some(&node));
         assert!(matches!(res, Err(OpenCritiqError::ConfirmationRequired(_))));

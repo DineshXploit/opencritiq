@@ -20,7 +20,10 @@ pub async fn execute_web_action(
         }
         ActionKind::DoubleClick | ActionKind::DoubleTap => {
             dispatch_mouse_click(cdp, x, y, 2).await?;
-            Ok(ok_result(req, format!("Double-clicked at ({:.1}, {:.1})", x, y)))
+            Ok(ok_result(
+                req,
+                format!("Double-clicked at ({:.1}, {:.1})", x, y),
+            ))
         }
         ActionKind::Hover | ActionKind::MouseMove => {
             cdp.send(
@@ -35,8 +38,12 @@ pub async fn execute_web_action(
             if target_bounds.is_some() {
                 dispatch_mouse_click(cdp, x, y, 1).await?;
             }
-            cdp.send("Input.insertText", json!({ "text": text })).await?;
-            Ok(ok_result(req, format!("Inserted {} characters", text.len())))
+            cdp.send("Input.insertText", json!({ "text": text }))
+                .await?;
+            Ok(ok_result(
+                req,
+                format!("Inserted {} characters", text.len()),
+            ))
         }
         ActionKind::PressKey => {
             let key = req.key.as_deref().ok_or_else(|| {
@@ -68,23 +75,41 @@ pub async fn execute_web_action(
                 }),
             )
             .await?;
-            Ok(ok_result(req, format!("Scrolled by ({:.1}, {:.1})", dx, dy)))
+            Ok(ok_result(
+                req,
+                format!("Scrolled by ({:.1}, {:.1})", dx, dy),
+            ))
         }
         ActionKind::DragAndDrop => {
             let ex = req.end_x.unwrap_or(x);
             let ey = req.end_y.unwrap_or(y);
-            cdp.send("Input.dispatchMouseEvent", json!({ "type": "mouseMoved", "x": x, "y": y })).await?;
+            cdp.send(
+                "Input.dispatchMouseEvent",
+                json!({ "type": "mouseMoved", "x": x, "y": y }),
+            )
+            .await?;
             cdp.send("Input.dispatchMouseEvent", json!({ "type": "mousePressed", "x": x, "y": y, "button": "left", "clickCount": 1 })).await?;
-            cdp.send("Input.dispatchMouseEvent", json!({ "type": "mouseMoved", "x": ex, "y": ey, "button": "left" })).await?;
+            cdp.send(
+                "Input.dispatchMouseEvent",
+                json!({ "type": "mouseMoved", "x": ex, "y": ey, "button": "left" }),
+            )
+            .await?;
             cdp.send("Input.dispatchMouseEvent", json!({ "type": "mouseReleased", "x": ex, "y": ey, "button": "left", "clickCount": 1 })).await?;
-            Ok(ok_result(req, format!("Dragged from ({:.1},{:.1}) to ({:.1},{:.1})", x, y, ex, ey)))
+            Ok(ok_result(
+                req,
+                format!("Dragged from ({:.1},{:.1}) to ({:.1},{:.1})", x, y, ex, ey),
+            ))
         }
         ActionKind::Focus => {
             dispatch_mouse_click(cdp, x, y, 1).await?;
             Ok(ok_result(req, "Focused element"))
         }
         ActionKind::Back => {
-            cdp.send("Runtime.evaluate", json!({ "expression": "history.back()" })).await?;
+            cdp.send(
+                "Runtime.evaluate",
+                json!({ "expression": "history.back()" }),
+            )
+            .await?;
             Ok(ok_result(req, "Navigated back"))
         }
         ActionKind::Navigate => {

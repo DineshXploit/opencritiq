@@ -120,16 +120,30 @@ impl PlatformAdapter for MockPlatformAdapter {
                 "Mock Application Root",
                 None,
                 vec!["form_001"],
-                Bounds { x: 0.0, y: 0.0, width: vw, height: vh },
+                Bounds {
+                    x: 0.0,
+                    y: 0.0,
+                    width: vw,
+                    height: vh,
+                },
                 false,
             ),
             self.base_node(
                 "form_001",
                 "form",
-                if signed_in { "Dashboard Panel" } else { "Sign In Form" },
+                if signed_in {
+                    "Dashboard Panel"
+                } else {
+                    "Sign In Form"
+                },
                 Some("root_001"),
                 vec!["email_001", "password_001", "signin_btn_001"],
-                Bounds { x: 80.0, y: 120.0, width: 420.0, height: 340.0 },
+                Bounds {
+                    x: 80.0,
+                    y: 120.0,
+                    width: 420.0,
+                    height: 340.0,
+                },
                 false,
             ),
             self.base_node(
@@ -138,7 +152,12 @@ impl PlatformAdapter for MockPlatformAdapter {
                 "Email",
                 Some("form_001"),
                 vec![],
-                Bounds { x: 110.0, y: 170.0, width: 360.0, height: 44.0 },
+                Bounds {
+                    x: 110.0,
+                    y: 170.0,
+                    width: 360.0,
+                    height: 44.0,
+                },
                 true,
             ),
             self.base_node(
@@ -147,7 +166,12 @@ impl PlatformAdapter for MockPlatformAdapter {
                 "Password",
                 Some("form_001"),
                 vec![],
-                Bounds { x: 110.0, y: 234.0, width: 360.0, height: 44.0 },
+                Bounds {
+                    x: 110.0,
+                    y: 234.0,
+                    width: 360.0,
+                    height: 44.0,
+                },
                 true,
             ),
             self.base_node(
@@ -156,7 +180,12 @@ impl PlatformAdapter for MockPlatformAdapter {
                 if signed_in { "Signed In" } else { "Sign In" },
                 Some("form_001"),
                 vec![],
-                Bounds { x: 110.0, y: 310.0, width: 160.0, height: 48.0 },
+                Bounds {
+                    x: 110.0,
+                    y: 310.0,
+                    width: 160.0,
+                    height: 48.0,
+                },
                 true,
             ),
         ];
@@ -208,7 +237,11 @@ impl PlatformAdapter for MockPlatformAdapter {
             message: format!("[MOCK] Executed {:?}", req.action),
             state_changed: changed,
             elapsed_ms: 12,
-            changed_node_ids: if changed { vec!["signin_btn_001".into()] } else { vec![] },
+            changed_node_ids: if changed {
+                vec!["signin_btn_001".into()]
+            } else {
+                vec![]
+            },
             verification_note: Some("Verified against mock state".into()),
         })
     }

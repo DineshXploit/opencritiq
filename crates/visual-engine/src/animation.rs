@@ -44,7 +44,11 @@ pub fn observe_snapshot_transitions(
                     play_state: "changed".into(),
                     start_bounds: Some(prev.bounds),
                     end_bounds: Some(node.bounds),
-                    opacity_change: if node.state.visible { Some((0.0, 1.0)) } else { Some((1.0, 0.0)) },
+                    opacity_change: if node.state.visible {
+                        Some((0.0, 1.0))
+                    } else {
+                        Some((1.0, 0.0))
+                    },
                     detected_at: Utc::now().to_rfc3339(),
                 });
             }

@@ -28,7 +28,9 @@ impl EventBus {
         let (tx, _) = broadcast::channel(channel_capacity.max(16));
         Self {
             tx,
-            history: Arc::new(RwLock::new(VecDeque::with_capacity(history_limit.min(1024)))),
+            history: Arc::new(RwLock::new(VecDeque::with_capacity(
+                history_limit.min(1024),
+            ))),
             seq: Arc::new(AtomicU64::new(1)),
             history_limit: history_limit.max(50),
         }

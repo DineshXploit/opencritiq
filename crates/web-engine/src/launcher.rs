@@ -60,7 +60,9 @@ pub fn check_chromium_status(explicit: Option<&str>) -> DependencyStatus {
             installed: false,
             version: None,
             path: None,
-            guidance: Some("Install Chromium or Google Chrome, or set chromiumPath in Settings.".into()),
+            guidance: Some(
+                "Install Chromium or Google Chrome, or set chromiumPath in Settings.".into(),
+            ),
         },
     }
 }
@@ -83,8 +85,9 @@ impl LaunchedBrowser {
         })?;
         let user_data_dir =
             std::env::temp_dir().join(format!("opencritiq-chrome-{}", Uuid::new_v4().simple()));
-        std::fs::create_dir_all(&user_data_dir)
-            .map_err(|e| OpenCritiqError::Internal(format!("Failed to create profile dir: {}", e)))?;
+        std::fs::create_dir_all(&user_data_dir).map_err(|e| {
+            OpenCritiqError::Internal(format!("Failed to create profile dir: {}", e))
+        })?;
 
         let mut cmd = Command::new(bin);
         cmd.arg(format!("--remote-debugging-port={}", debug_port))
@@ -139,7 +142,6 @@ impl LaunchedBrowser {
         let _ = std::fs::remove_dir_all(&self.user_data_dir);
     }
 }
-
 
 /// Binds to 127.0.0.1:0 to reserve a free local TCP port for isolated Chromium sessions.
 pub fn allocate_ephemeral_port() -> OcResult<u16> {

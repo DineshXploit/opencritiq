@@ -52,7 +52,11 @@ pub fn sanitize_node(node: &mut UiNode) {
         node.input_type.as_deref(),
         &node.name,
         node.locator.as_deref(),
-    ) || node.attributes.get("password").map(|v| v == "true").unwrap_or(false);
+    ) || node
+        .attributes
+        .get("password")
+        .map(|v| v == "true")
+        .unwrap_or(false);
 
     if sensitive && node.value.is_some() {
         node.value = Some(REDACTED_MARKER.to_string());

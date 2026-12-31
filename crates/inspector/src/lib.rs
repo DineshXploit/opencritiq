@@ -9,10 +9,18 @@ pub use tree::{filter_nodes, is_stale, node_ancestors};
 #[cfg(test)]
 mod tests {
     use super::*;
-    use shared_types::{Bounds, ElementState, NodeQuery, NodeSource, Platform, UiNode, UiTreeSnapshot};
+    use shared_types::{
+        Bounds, ElementState, NodeQuery, NodeSource, Platform, UiNode, UiTreeSnapshot,
+    };
     use std::collections::BTreeMap;
 
-    fn sample_node(id: &str, role: &str, text: &str, input_type: Option<&str>, value: Option<&str>) -> UiNode {
+    fn sample_node(
+        id: &str,
+        role: &str,
+        text: &str,
+        input_type: Option<&str>,
+        value: Option<&str>,
+    ) -> UiNode {
         UiNode {
             id: id.into(),
             platform: Platform::Web,
@@ -22,8 +30,18 @@ mod tests {
             text: text.into(),
             parent_id: None,
             children: vec![],
-            bounds: Bounds { x: 10.0, y: 20.0, width: 100.0, height: 40.0 },
-            state: ElementState { visible: true, enabled: true, clickable: true, ..Default::default() },
+            bounds: Bounds {
+                x: 10.0,
+                y: 20.0,
+                width: 100.0,
+                height: 40.0,
+            },
+            state: ElementState {
+                visible: true,
+                enabled: true,
+                clickable: true,
+                ..Default::default()
+            },
             locator: Some(format!("#{}", id)),
             native_class: Some("input".into()),
             description: None,
@@ -41,7 +59,13 @@ mod tests {
 
     #[test]
     fn redacts_password_values() {
-        let mut n = sample_node("pwd", "textbox", "Password", Some("password"), Some("supersecret"));
+        let mut n = sample_node(
+            "pwd",
+            "textbox",
+            "Password",
+            Some("password"),
+            Some("supersecret"),
+        );
         sanitize_node(&mut n);
         assert_eq!(n.value.as_deref(), Some("[REDACTED]"));
         assert!(n.redacted);
@@ -65,7 +89,13 @@ mod tests {
             captured_at: "2026-01-01T00:00:00Z".into(),
             snapshot_id: 1,
         };
-        let found = filter_nodes(&snap, &NodeQuery { role: Some("button".into()), ..Default::default() });
+        let found = filter_nodes(
+            &snap,
+            &NodeQuery {
+                role: Some("button".into()),
+                ..Default::default()
+            },
+        );
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].id, "btn");
     }
@@ -88,7 +118,9 @@ mod tests {
         let mut after = before.clone();
         after.snapshot_id = 2;
         after.nodes[0].text = "Signed In".into();
-        after.nodes.push(sample_node("toast", "status", "Welcome", None, None));
+        after
+            .nodes
+            .push(sample_node("toast", "status", "Welcome", None, None));
 
         let diff = diff_snapshots(&before, &after);
         assert_eq!(diff.added_ids, vec!["toast"]);

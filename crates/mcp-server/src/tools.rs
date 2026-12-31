@@ -10,98 +10,190 @@ use web_engine::{allocate_ephemeral_port, WebAdapter};
 
 pub fn list_tool_definitions() -> Value {
     json!([
-        tool("connect_session", "Connect to a Web (Chromium CDP) or Android (ADB) session.", json!({
-            "type": "object",
-            "required": ["platform"],
-            "properties": {
-                "platform": { "type": "string", "enum": ["web", "android"] },
-                "target": { "type": "string", "description": "URL for web or package name for Android" },
-                "endpoint": { "type": "string", "description": "Existing CDP WebSocket URL or Android device serial" },
-                "label": { "type": "string" },
-                "headless": { "type": "boolean" },
-                "useMock": { "type": "boolean", "description": "Explicit CI/demo mock mode" }
-            }
-        })),
-        tool("disconnect_session", "Disconnect and remove a session.", session_id_schema()),
-        tool("list_sessions", "List all active OpenCritiq sessions.", json!({ "type": "object", "properties": {} })),
-        tool("navigate_to_url", "Navigate an active web session to a URL.", json!({
-            "type": "object",
-            "required": ["sessionId", "url"],
-            "properties": { "sessionId": { "type": "string" }, "url": { "type": "string" } }
-        })),
-        tool("get_live_view", "Capture the live viewport frame (base64 PNG).", session_id_schema()),
-        tool("get_ui_tree", "Return the unified cross-platform UI hierarchy snapshot.", session_id_schema()),
-        tool("inspect_element", "Inspect a single UI element by ID.", session_element_schema()),
-        tool("find_elements", "Search UI elements by text, role, name, locator, or state.", json!({
-            "type": "object",
-            "required": ["sessionId"],
-            "properties": {
-                "sessionId": { "type": "string" },
-                "textContains": { "type": "string" },
-                "role": { "type": "string" },
-                "nameContains": { "type": "string" },
-                "locatorContains": { "type": "string" },
-                "clickableOnly": { "type": "boolean" },
-                "visibleOnly": { "type": "boolean" },
-                "maxResults": { "type": "integer" }
-            }
-        })),
-        tool("click_element", "Click a web element or coordinates.", action_element_schema()),
-        tool("tap_element", "Tap an Android element or coordinates.", action_element_schema()),
-        tool("type_text", "Type text into a focused or specified element.", json!({
-            "type": "object",
-            "required": ["sessionId", "text"],
-            "properties": {
-                "sessionId": { "type": "string" },
-                "elementId": { "type": "string" },
-                "text": { "type": "string" }
-            }
-        })),
-        tool("scroll_screen", "Scroll the viewport by deltaX/deltaY.", json!({
-            "type": "object",
-            "required": ["sessionId"],
-            "properties": {
-                "sessionId": { "type": "string" },
-                "deltaX": { "type": "number" },
-                "deltaY": { "type": "number" }
-            }
-        })),
-        tool("swipe_screen", "Swipe between two coordinates on Android.", json!({
-            "type": "object",
-            "required": ["sessionId", "x", "y", "endX", "endY"],
-            "properties": {
-                "sessionId": { "type": "string" },
-                "x": { "type": "number" },
-                "y": { "type": "number" },
-                "endX": { "type": "number" },
-                "endY": { "type": "number" },
-                "durationMs": { "type": "integer" }
-            }
-        })),
-        tool("hover_element", "Hover pointer over a web element.", session_element_schema()),
-        tool("press_key", "Send a keyboard key or Android keycode.", json!({
-            "type": "object",
-            "required": ["sessionId", "key"],
-            "properties": { "sessionId": { "type": "string" }, "key": { "type": "string" } }
-        })),
-        tool("get_page_state", "Get current URL/activity, loading flag, and node count.", session_id_schema()),
-        tool("get_recent_events", "Retrieve recent real-time events.", json!({
-            "type": "object",
-            "properties": {
-                "sessionId": { "type": "string" },
-                "limit": { "type": "integer" }
-            }
-        })),
-        tool("get_animation_state", "Inspect active CSS/Web animations or Android layout transitions.", session_id_schema()),
-        tool("get_element_bounds", "Get bounding rectangle for an element.", session_element_schema()),
-        tool("highlight_element", "Visually highlight an element in the live viewport.", session_element_schema()),
-        tool("get_device_info", "Get Android device metadata for a session.", session_id_schema()),
-        tool("launch_android_app", "Launch an Android app by package name.", json!({
-            "type": "object",
-            "required": ["sessionId", "package"],
-            "properties": { "sessionId": { "type": "string" }, "package": { "type": "string" } }
-        })),
-        tool("close_session", "Close a session and release browser/device resources.", session_id_schema()),
+        tool(
+            "connect_session",
+            "Connect to a Web (Chromium CDP) or Android (ADB) session.",
+            json!({
+                "type": "object",
+                "required": ["platform"],
+                "properties": {
+                    "platform": { "type": "string", "enum": ["web", "android"] },
+                    "target": { "type": "string", "description": "URL for web or package name for Android" },
+                    "endpoint": { "type": "string", "description": "Existing CDP WebSocket URL or Android device serial" },
+                    "label": { "type": "string" },
+                    "headless": { "type": "boolean" },
+                    "useMock": { "type": "boolean", "description": "Explicit CI/demo mock mode" }
+                }
+            })
+        ),
+        tool(
+            "disconnect_session",
+            "Disconnect and remove a session.",
+            session_id_schema()
+        ),
+        tool(
+            "list_sessions",
+            "List all active OpenCritiq sessions.",
+            json!({ "type": "object", "properties": {} })
+        ),
+        tool(
+            "navigate_to_url",
+            "Navigate an active web session to a URL.",
+            json!({
+                "type": "object",
+                "required": ["sessionId", "url"],
+                "properties": { "sessionId": { "type": "string" }, "url": { "type": "string" } }
+            })
+        ),
+        tool(
+            "get_live_view",
+            "Capture the live viewport frame (base64 PNG).",
+            session_id_schema()
+        ),
+        tool(
+            "get_ui_tree",
+            "Return the unified cross-platform UI hierarchy snapshot.",
+            session_id_schema()
+        ),
+        tool(
+            "inspect_element",
+            "Inspect a single UI element by ID.",
+            session_element_schema()
+        ),
+        tool(
+            "find_elements",
+            "Search UI elements by text, role, name, locator, or state.",
+            json!({
+                "type": "object",
+                "required": ["sessionId"],
+                "properties": {
+                    "sessionId": { "type": "string" },
+                    "textContains": { "type": "string" },
+                    "role": { "type": "string" },
+                    "nameContains": { "type": "string" },
+                    "locatorContains": { "type": "string" },
+                    "clickableOnly": { "type": "boolean" },
+                    "visibleOnly": { "type": "boolean" },
+                    "maxResults": { "type": "integer" }
+                }
+            })
+        ),
+        tool(
+            "click_element",
+            "Click a web element or coordinates.",
+            action_element_schema()
+        ),
+        tool(
+            "tap_element",
+            "Tap an Android element or coordinates.",
+            action_element_schema()
+        ),
+        tool(
+            "type_text",
+            "Type text into a focused or specified element.",
+            json!({
+                "type": "object",
+                "required": ["sessionId", "text"],
+                "properties": {
+                    "sessionId": { "type": "string" },
+                    "elementId": { "type": "string" },
+                    "text": { "type": "string" }
+                }
+            })
+        ),
+        tool(
+            "scroll_screen",
+            "Scroll the viewport by deltaX/deltaY.",
+            json!({
+                "type": "object",
+                "required": ["sessionId"],
+                "properties": {
+                    "sessionId": { "type": "string" },
+                    "deltaX": { "type": "number" },
+                    "deltaY": { "type": "number" }
+                }
+            })
+        ),
+        tool(
+            "swipe_screen",
+            "Swipe between two coordinates on Android.",
+            json!({
+                "type": "object",
+                "required": ["sessionId", "x", "y", "endX", "endY"],
+                "properties": {
+                    "sessionId": { "type": "string" },
+                    "x": { "type": "number" },
+                    "y": { "type": "number" },
+                    "endX": { "type": "number" },
+                    "endY": { "type": "number" },
+                    "durationMs": { "type": "integer" }
+                }
+            })
+        ),
+        tool(
+            "hover_element",
+            "Hover pointer over a web element.",
+            session_element_schema()
+        ),
+        tool(
+            "press_key",
+            "Send a keyboard key or Android keycode.",
+            json!({
+                "type": "object",
+                "required": ["sessionId", "key"],
+                "properties": { "sessionId": { "type": "string" }, "key": { "type": "string" } }
+            })
+        ),
+        tool(
+            "get_page_state",
+            "Get current URL/activity, loading flag, and node count.",
+            session_id_schema()
+        ),
+        tool(
+            "get_recent_events",
+            "Retrieve recent real-time events.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "sessionId": { "type": "string" },
+                    "limit": { "type": "integer" }
+                }
+            })
+        ),
+        tool(
+            "get_animation_state",
+            "Inspect active CSS/Web animations or Android layout transitions.",
+            session_id_schema()
+        ),
+        tool(
+            "get_element_bounds",
+            "Get bounding rectangle for an element.",
+            session_element_schema()
+        ),
+        tool(
+            "highlight_element",
+            "Visually highlight an element in the live viewport.",
+            session_element_schema()
+        ),
+        tool(
+            "get_device_info",
+            "Get Android device metadata for a session.",
+            session_id_schema()
+        ),
+        tool(
+            "launch_android_app",
+            "Launch an Android app by package name.",
+            json!({
+                "type": "object",
+                "required": ["sessionId", "package"],
+                "properties": { "sessionId": { "type": "string" }, "package": { "type": "string" } }
+            })
+        ),
+        tool(
+            "close_session",
+            "Close a session and release browser/device resources.",
+            session_id_schema()
+        ),
     ])
 }
 
@@ -149,7 +241,9 @@ pub async fn call_tool(
         args.get(k)
             .and_then(|v| v.as_str())
             .map(Into::into)
-            .ok_or_else(|| OpenCritiqError::Validation(format!("Missing required argument '{}'", k)))
+            .ok_or_else(|| {
+                OpenCritiqError::Validation(format!("Missing required argument '{}'", k))
+            })
     };
 
     match name {
@@ -175,7 +269,9 @@ pub async fn call_tool(
                             )
                             .await?
                         };
-                        manager.register_session_with_id(sid, &req, Arc::new(adapter), false).await
+                        manager
+                            .register_session_with_id(sid, &req, Arc::new(adapter), false)
+                            .await
                     }
                     Platform::Android => {
                         let serial = req.endpoint.clone().ok_or_else(|| {
@@ -184,8 +280,11 @@ pub async fn call_tool(
                             )
                         })?;
                         let sid = SessionManager::new_session_id();
-                        let adapter = AndroidAdapter::new(sid.clone(), serial, config.adb_path.clone());
-                        manager.register_session_with_id(sid, &req, Arc::new(adapter), false).await
+                        let adapter =
+                            AndroidAdapter::new(sid.clone(), serial, config.adb_path.clone());
+                        manager
+                            .register_session_with_id(sid, &req, Arc::new(adapter), false)
+                            .await
                     }
                 }
             };
@@ -231,12 +330,21 @@ pub async fn call_tool(
             let req = ActionRequest {
                 session_id: sid,
                 action,
-                element_id: args.get("elementId").and_then(|v| v.as_str()).map(Into::into),
+                element_id: args
+                    .get("elementId")
+                    .and_then(|v| v.as_str())
+                    .map(Into::into),
                 x: args.get("x").and_then(|v| v.as_f64()),
                 y: args.get("y").and_then(|v| v.as_f64()),
-                end_x: None, end_y: None, delta_x: None, delta_y: None,
-                text: None, key: None, url_or_package: None,
-                duration_ms: None, timeout_ms: None,
+                end_x: None,
+                end_y: None,
+                delta_x: None,
+                delta_y: None,
+                text: None,
+                key: None,
+                url_or_package: None,
+                duration_ms: None,
+                timeout_ms: None,
                 confirmed: args.get("confirmed").and_then(|v| v.as_bool()),
             };
             Ok(serde_json::to_value(manager.perform_action(&req).await?).unwrap())
@@ -245,10 +353,21 @@ pub async fn call_tool(
             let req = ActionRequest {
                 session_id: str_arg("sessionId")?,
                 action: ActionKind::TypeText,
-                element_id: args.get("elementId").and_then(|v| v.as_str()).map(Into::into),
-                x: None, y: None, end_x: None, end_y: None, delta_x: None, delta_y: None,
+                element_id: args
+                    .get("elementId")
+                    .and_then(|v| v.as_str())
+                    .map(Into::into),
+                x: None,
+                y: None,
+                end_x: None,
+                end_y: None,
+                delta_x: None,
+                delta_y: None,
                 text: Some(str_arg("text")?),
-                key: None, url_or_package: None, duration_ms: None, timeout_ms: None,
+                key: None,
+                url_or_package: None,
+                duration_ms: None,
+                timeout_ms: None,
                 confirmed: args.get("confirmed").and_then(|v| v.as_bool()),
             };
             Ok(serde_json::to_value(manager.perform_action(&req).await?).unwrap())
@@ -260,10 +379,15 @@ pub async fn call_tool(
                 element_id: None,
                 x: args.get("x").and_then(|v| v.as_f64()),
                 y: args.get("y").and_then(|v| v.as_f64()),
-                end_x: None, end_y: None,
+                end_x: None,
+                end_y: None,
                 delta_x: args.get("deltaX").and_then(|v| v.as_f64()),
                 delta_y: args.get("deltaY").and_then(|v| v.as_f64()),
-                text: None, key: None, url_or_package: None, duration_ms: None, timeout_ms: None,
+                text: None,
+                key: None,
+                url_or_package: None,
+                duration_ms: None,
+                timeout_ms: None,
                 confirmed: Some(true),
             };
             Ok(serde_json::to_value(manager.perform_action(&req).await?).unwrap())
@@ -277,9 +401,14 @@ pub async fn call_tool(
                 y: args.get("y").and_then(|v| v.as_f64()),
                 end_x: args.get("endX").and_then(|v| v.as_f64()),
                 end_y: args.get("endY").and_then(|v| v.as_f64()),
-                delta_x: None, delta_y: None, text: None, key: None, url_or_package: None,
+                delta_x: None,
+                delta_y: None,
+                text: None,
+                key: None,
+                url_or_package: None,
                 duration_ms: args.get("durationMs").and_then(|v| v.as_u64()),
-                timeout_ms: None, confirmed: Some(true),
+                timeout_ms: None,
+                confirmed: Some(true),
             };
             Ok(serde_json::to_value(manager.perform_action(&req).await?).unwrap())
         }
@@ -287,10 +416,19 @@ pub async fn call_tool(
             let req = ActionRequest {
                 session_id: str_arg("sessionId")?,
                 action: ActionKind::PressKey,
-                element_id: None, x: None, y: None, end_x: None, end_y: None,
-                delta_x: None, delta_y: None, text: None,
+                element_id: None,
+                x: None,
+                y: None,
+                end_x: None,
+                end_y: None,
+                delta_x: None,
+                delta_y: None,
+                text: None,
                 key: Some(str_arg("key")?),
-                url_or_package: None, duration_ms: None, timeout_ms: None, confirmed: Some(true),
+                url_or_package: None,
+                duration_ms: None,
+                timeout_ms: None,
+                confirmed: Some(true),
             };
             Ok(serde_json::to_value(manager.perform_action(&req).await?).unwrap())
         }
@@ -338,7 +476,9 @@ pub async fn call_tool(
             manager.launch_android_app(&sid, &pkg).await?;
             Ok(json!({ "success": true, "package": pkg }))
         }
-        other => Err(OpenCritiqError::Validation(format!("Unknown MCP tool '{}'", other))),
+        other => Err(OpenCritiqError::Validation(format!(
+            "Unknown MCP tool '{}'",
+            other
+        ))),
     }
 }
-

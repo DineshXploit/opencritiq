@@ -29,7 +29,8 @@ impl WebAdapter {
         headless: bool,
         initial_url: Option<&str>,
     ) -> OcResult<Self> {
-        let browser = LaunchedBrowser::launch(chromium_path, debug_port, headless, initial_url).await?;
+        let browser =
+            LaunchedBrowser::launch(chromium_path, debug_port, headless, initial_url).await?;
         let ws_url = browser.discover_page_ws_url().await?;
         let cdp = CdpClient::connect(&ws_url).await?;
         cdp.enable_core_domains().await?;
@@ -56,7 +57,9 @@ impl WebAdapter {
 #[async_trait]
 impl PlatformAdapter for WebAdapter {
     async fn navigate(&self, url: &str) -> OcResult<()> {
-        self.cdp.send("Page.navigate", json!({ "url": url })).await?;
+        self.cdp
+            .send("Page.navigate", json!({ "url": url }))
+            .await?;
         Ok(())
     }
 

@@ -17,7 +17,11 @@ impl AppiumClient {
         }
     }
 
-    pub async fn create_session(&mut self, serial: &str, app_package: Option<&str>) -> OcResult<String> {
+    pub async fn create_session(
+        &mut self,
+        serial: &str,
+        app_package: Option<&str>,
+    ) -> OcResult<String> {
         let mut caps = serde_json::Map::new();
         caps.insert("platformName".into(), json!("Android"));
         caps.insert("appium:automationName".into(), json!("UiAutomator2"));

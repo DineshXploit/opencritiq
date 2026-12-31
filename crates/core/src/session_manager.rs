@@ -7,8 +7,8 @@ use inspector::{diff_snapshots, filter_nodes, sanitize_node};
 use interaction::validate_action_request;
 use shared_types::{
     ActionRequest, ActionResult, AnimationState, ConnectSessionRequest, DeviceInfo, EventCategory,
-    EventSeverity, LiveFrame, NodeQuery, OcResult, OpenCritiqError, SessionInfo, SessionPermissions,
-    SessionStatus, UiNode, UiTreeSnapshot,
+    EventSeverity, LiveFrame, NodeQuery, OcResult, OpenCritiqError, SessionInfo,
+    SessionPermissions, SessionStatus, UiNode, UiTreeSnapshot,
 };
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -84,7 +84,11 @@ impl SessionManager {
             EventCategory::Session,
             EventSeverity::Info,
             "session_connected",
-            format!("Connected {} session{}", format!("{:?}", info.platform), if is_mock { " [MOCK]" } else { "" }),
+            format!(
+                "Connected {} session{}",
+                format!("{:?}", info.platform),
+                if is_mock { " [MOCK]" } else { "" }
+            ),
             None,
         );
         info
@@ -97,7 +101,8 @@ impl SessionManager {
         is_mock: bool,
     ) -> SessionInfo {
         let id = Self::new_session_id();
-        self.register_session_with_id(id, req, adapter, is_mock).await
+        self.register_session_with_id(id, req, adapter, is_mock)
+            .await
     }
 
     pub async fn connect_mock(&self, req: &ConnectSessionRequest) -> SessionInfo {
@@ -156,7 +161,9 @@ impl SessionManager {
             (entry.adapter.clone(), entry.info.permissions.clone())
         };
         if !perms.allow_navigation {
-            return Err(OpenCritiqError::PermissionDenied("Navigation disabled".into()));
+            return Err(OpenCritiqError::PermissionDenied(
+                "Navigation disabled".into(),
+            ));
         }
         adapter.navigate(url).await?;
         if let Some(entry) = self.sessions.write().await.get_mut(session_id) {
@@ -194,7 +201,9 @@ impl SessionManager {
         if let Some(entry) = self.sessions.write().await.get_mut(session_id) {
             if let Some(ref prev) = entry.last_snapshot {
                 let d = diff_snapshots(prev, &snapshot);
-                if !d.added_ids.is_empty() || !d.removed_ids.is_empty() || !d.modified_ids.is_empty()
+                if !d.added_ids.is_empty()
+                    || !d.removed_ids.is_empty()
+                    || !d.modified_ids.is_empty()
                 {
                     diff_summary = Some(d.summary);
                 }
@@ -225,7 +234,11 @@ impl SessionManager {
             .ok_or_else(|| OpenCritiqError::ElementNotFound(element_id.into()))
     }
 
-    pub async fn find_elements(&self, session_id: &str, query: &NodeQuery) -> OcResult<Vec<UiNode>> {
+    pub async fn find_elements(
+        &self,
+        session_id: &str,
+        query: &NodeQuery,
+    ) -> OcResult<Vec<UiNode>> {
         let snapshot = self.get_ui_tree(session_id).await?;
         Ok(filter_nodes(&snapshot, query))
     }
@@ -282,7 +295,11 @@ impl SessionManager {
 
         let target_node = match (&req.element_id, &before_snapshot) {
             (Some(eid), Some(snap)) => snap.find_by_id(eid).cloned(),
-            (Some(eid), None) => self.get_ui_tree(&req.session_id).await?.find_by_id(eid).cloned(),
+            (Some(eid), None) => self
+                .get_ui_tree(&req.session_id)
+                .await?
+                .find_by_id(eid)
+                .cloned(),
             _ => None,
         };
 
@@ -292,7 +309,9 @@ impl SessionManager {
         let mut result = adapter.execute_action(req, bounds).await?;
 
         // Verify state change via fresh snapshot diff when possible.
-        if let (Some(before), Ok(after)) = (before_snapshot, self.get_ui_tree(&req.session_id).await) {
+        if let (Some(before), Ok(after)) =
+            (before_snapshot, self.get_ui_tree(&req.session_id).await)
+        {
             let diff = diff_snapshots(&before, &after);
             let mut changed = diff.added_ids;
             changed.extend(diff.modified_ids);
@@ -307,7 +326,11 @@ impl SessionManager {
         self.events.emit(
             Some(req.session_id.clone()),
             EventCategory::Interaction,
-            if result.success { EventSeverity::Info } else { EventSeverity::Warn },
+            if result.success {
+                EventSeverity::Info
+            } else {
+                EventSeverity::Warn
+            },
             "action_executed",
             format!("{}: {}", result.action, result.message),
             Some(serde_json::to_value(&result).unwrap_or_default()),

@@ -59,7 +59,9 @@ pub fn filter_nodes(snapshot: &UiTreeSnapshot, query: &NodeQuery) -> Vec<UiNode>
 
 pub fn node_ancestors<'a>(snapshot: &'a UiTreeSnapshot, node_id: &str) -> Vec<&'a UiNode> {
     let mut ancestors = Vec::new();
-    let mut current = snapshot.find_by_id(node_id).and_then(|n| n.parent_id.as_deref());
+    let mut current = snapshot
+        .find_by_id(node_id)
+        .and_then(|n| n.parent_id.as_deref());
     let mut guard = 0;
     while let Some(pid) = current {
         if guard > 128 {
@@ -76,7 +78,11 @@ pub fn node_ancestors<'a>(snapshot: &'a UiTreeSnapshot, node_id: &str) -> Vec<&'
     ancestors
 }
 
-pub fn is_stale(snapshot: &UiTreeSnapshot, element_id: &str, expected_version: Option<u64>) -> bool {
+pub fn is_stale(
+    snapshot: &UiTreeSnapshot,
+    element_id: &str,
+    expected_version: Option<u64>,
+) -> bool {
     match snapshot.find_by_id(element_id) {
         None => true,
         Some(node) => {

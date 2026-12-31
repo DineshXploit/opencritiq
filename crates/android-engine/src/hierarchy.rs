@@ -27,7 +27,12 @@ pub fn parse_android_bounds(raw: &str) -> Bounds {
             height: (y2 - y1).max(0.0),
         };
     }
-    Bounds { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }
+    Bounds {
+        x: 0.0,
+        y: 0.0,
+        width: 0.0,
+        height: 0.0,
+    }
 }
 
 pub fn parse_uiautomator_xml(
@@ -94,7 +99,12 @@ pub fn parse_uiautomator_xml(
                 let bounds = attrs
                     .get("bounds")
                     .map(|b| parse_android_bounds(b))
-                    .unwrap_or(Bounds { x: 0.0, y: 0.0, width: 0.0, height: 0.0 });
+                    .unwrap_or(Bounds {
+                        x: 0.0,
+                        y: 0.0,
+                        width: 0.0,
+                        height: 0.0,
+                    });
                 let is_custom = class_name.contains("SurfaceView")
                     || class_name.contains("GLSurfaceView")
                     || class_name.contains("WebView")
@@ -129,14 +139,21 @@ pub fn parse_uiautomator_xml(
                         clickable: attrs.get("clickable").map(|v| v == "true").unwrap_or(false),
                         focusable: attrs.get("focusable").map(|v| v == "true").unwrap_or(false),
                         focused: attrs.get("focused").map(|v| v == "true").unwrap_or(false),
-                        scrollable: attrs.get("scrollable").map(|v| v == "true").unwrap_or(false),
+                        scrollable: attrs
+                            .get("scrollable")
+                            .map(|v| v == "true")
+                            .unwrap_or(false),
                         selected: attrs.get("selected").map(|v| v == "true").unwrap_or(false),
                         checked: attrs.get("checked").map(|v| v == "true").unwrap_or(false),
                         obscured: false,
                     },
                     locator: resource_id,
                     native_class: Some(class_name),
-                    description: if content_desc.is_empty() { None } else { Some(content_desc) },
+                    description: if content_desc.is_empty() {
+                        None
+                    } else {
+                        Some(content_desc)
+                    },
                     input_type: if attrs.get("password").map(|v| v == "true").unwrap_or(false) {
                         Some("password".into())
                     } else {
@@ -217,7 +234,11 @@ mod tests {
         let snap = parse_uiautomator_xml(xml, "s1", 1, 1080.0, 2400.0).unwrap();
         assert_eq!(snap.nodes.len(), 3);
         assert_eq!(snap.nodes[0].children.len(), 2);
-        let pwd = snap.nodes.iter().find(|n| n.locator.as_deref() == Some("com.app:id/password")).unwrap();
+        let pwd = snap
+            .nodes
+            .iter()
+            .find(|n| n.locator.as_deref() == Some("com.app:id/password"))
+            .unwrap();
         assert_eq!(pwd.value.as_deref(), Some("[REDACTED]"));
         assert!(pwd.redacted);
         let btn = snap.nodes.iter().find(|n| n.role == "button").unwrap();

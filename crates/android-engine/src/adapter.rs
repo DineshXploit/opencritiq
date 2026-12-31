@@ -83,7 +83,10 @@ impl PlatformAdapter for AndroidAdapter {
             ActionKind::LongPress => {
                 let dur = req.duration_ms.unwrap_or(700);
                 self.adb.swipe(&self.serial, x, y, x, y, dur).await?;
-                Ok(ok_res(req, format!("Long-pressed ({:.0}, {:.0}) for {}ms", x, y, dur)))
+                Ok(ok_res(
+                    req,
+                    format!("Long-pressed ({:.0}, {:.0}) for {}ms", x, y, dur),
+                ))
             }
             ActionKind::Swipe | ActionKind::Scroll => {
                 let ex = req.end_x.unwrap_or(x + req.delta_x.unwrap_or(0.0));
