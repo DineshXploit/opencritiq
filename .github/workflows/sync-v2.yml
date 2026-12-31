@@ -16,8 +16,8 @@ jobs:
       - name: Download v2 archive
         run: |
           set -euo pipefail
-          curl -fsSL -o /tmp/v2.zip "https://envs.sh/Ow885PM2.zip"
-          echo "42432fcdd9e19dc85599c502d02f8f27cc2c5c1b5825b480f584c78575e264a7  /tmp/v2.zip" | sha256sum -c -
+          curl -fsSL -o /tmp/v2.zip "https://envs.sh/ktaXg9CT.zip"
+          echo "560c98808ccbea28f801e9bcc6628c09e121cd6ee65e7d9784d59c03cfd2b0ac  /tmp/v2.zip" | sha256sum -c -
       - name: Extract v2 files
         run: |
           set -euo pipefail
