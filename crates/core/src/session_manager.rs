@@ -398,6 +398,76 @@ impl SessionManager {
         Ok(InspectionReport::build(info, snapshot, animations, events))
     }
 
+    pub async fn evaluate_js(
+        &self,
+        session_id: &str,
+        expression: &str,
+    ) -> OcResult<serde_json::Value> {
+        let adapter = {
+            let guard = self.sessions.read().await;
+            guard
+                .get(session_id)
+                .ok_or_else(|| OpenCritiqError::SessionNotFound(session_id.into()))?
+                .adapter
+                .clone()
+        };
+        adapter.evaluate_js(expression).await
+    }
+
+    pub async fn get_console_logs(
+        &self,
+        session_id: &str,
+    ) -> OcResult<Vec<shared_types::ConsoleLogEntry>> {
+        let adapter = {
+            let guard = self.sessions.read().await;
+            guard
+                .get(session_id)
+                .ok_or_else(|| OpenCritiqError::SessionNotFound(session_id.into()))?
+                .adapter
+                .clone()
+        };
+        adapter.get_console_logs().await
+    }
+
+    pub async fn get_network_failures(
+        &self,
+        session_id: &str,
+    ) -> OcResult<Vec<shared_types::NetworkFailureEntry>> {
+        let adapter = {
+            let guard = self.sessions.read().await;
+            guard
+                .get(session_id)
+                .ok_or_else(|| OpenCritiqError::SessionNotFound(session_id.into()))?
+                .adapter
+                .clone()
+        };
+        adapter.get_network_failures().await
+    }
+
+    pub async fn get_perf_metrics(&self, session_id: &str) -> OcResult<shared_types::PerfMetrics> {
+        let adapter = {
+            let guard = self.sessions.read().await;
+            guard
+                .get(session_id)
+                .ok_or_else(|| OpenCritiqError::SessionNotFound(session_id.into()))?
+                .adapter
+                .clone()
+        };
+        adapter.get_perf_metrics().await
+    }
+
+    pub async fn run_a11y_audit(&self, session_id: &str) -> OcResult<shared_types::A11yReport> {
+        let adapter = {
+            let guard = self.sessions.read().await;
+            guard
+                .get(session_id)
+                .ok_or_else(|| OpenCritiqError::SessionNotFound(session_id.into()))?
+                .adapter
+                .clone()
+        };
+        adapter.run_a11y_audit().await
+    }
+
     pub async fn update_permissions(
         &self,
         session_id: &str,

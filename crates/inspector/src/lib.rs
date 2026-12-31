@@ -1,7 +1,9 @@
+pub mod compact;
 pub mod diff;
 pub mod redaction;
 pub mod tree;
 
+pub use compact::{compact_for_agent, find_self_healed, fingerprint_node};
 pub use diff::diff_snapshots;
 pub use redaction::{is_sensitive_field, redact_text, sanitize_node};
 pub use tree::{filter_nodes, is_stale, node_ancestors};

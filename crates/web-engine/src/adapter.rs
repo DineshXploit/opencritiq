@@ -138,4 +138,24 @@ impl PlatformAdapter for WebAdapter {
         }
         Ok(())
     }
+
+    async fn evaluate_js(&self, expression: &str) -> OcResult<serde_json::Value> {
+        crate::diagnostics::evaluate_js(&self.cdp, expression).await
+    }
+
+    async fn get_console_logs(&self) -> OcResult<Vec<shared_types::ConsoleLogEntry>> {
+        Ok(self.cdp.console_logs().await)
+    }
+
+    async fn get_network_failures(&self) -> OcResult<Vec<shared_types::NetworkFailureEntry>> {
+        Ok(self.cdp.network_failures().await)
+    }
+
+    async fn get_perf_metrics(&self) -> OcResult<shared_types::PerfMetrics> {
+        crate::diagnostics::get_perf_metrics(&self.cdp).await
+    }
+
+    async fn run_a11y_audit(&self) -> OcResult<shared_types::A11yReport> {
+        crate::diagnostics::run_a11y_audit(&self.cdp).await
+    }
 }

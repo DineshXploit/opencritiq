@@ -9,6 +9,8 @@ members = [
     "crates/inspector",
     "crates/interaction",
     "crates/visual-engine",
+    "crates/agent-loop",
+    "crates/critic",
     "crates/mcp-server",
     "apps/desktop/src-tauri",
 ]
@@ -50,4 +52,6 @@ android-engine = { path = "crates/android-engine" }
 inspector = { path = "crates/inspector" }
 interaction = { path = "crates/interaction" }
 visual-engine = { path = "crates/visual-engine" }
+agent-loop = { path = "crates/agent-loop" }
+critic = { path = "crates/critic" }
 mcp-server = { path = "crates/mcp-server" }

@@ -194,6 +194,121 @@ pub fn list_tool_definitions() -> Value {
             "Close a session and release browser/device resources.",
             session_id_schema()
         ),
+        tool(
+            "evaluate_js",
+            "Execute JS expression inside the active web session.",
+            json!({
+                "type": "object", "required": ["sessionId", "expression"],
+                "properties": { "sessionId": { "type": "string" }, "expression": { "type": "string" } }
+            })
+        ),
+        tool(
+            "get_console_logs",
+            "Return captured browser console logs.",
+            session_id_schema()
+        ),
+        tool(
+            "get_network_failures",
+            "Return captured HTTP >=400 and loading failures.",
+            session_id_schema()
+        ),
+        tool(
+            "run_a11y_audit",
+            "Run built-in DOM accessibility audit with component hints.",
+            session_id_schema()
+        ),
+        tool(
+            "get_perf_metrics",
+            "Measure DOM node count, load time, LCP, and budget flags.",
+            session_id_schema()
+        ),
+        tool(
+            "screenshot_diff",
+            "Compare baseline and current base64 screenshots.",
+            json!({
+                "type": "object", "required": ["baselineBase64", "currentBase64"],
+                "properties": { "baselineBase64": { "type": "string" }, "currentBase64": { "type": "string" } }
+            })
+        ),
+        tool(
+            "read_file",
+            "Read a file strictly inside repoPath.",
+            json!({
+                "type": "object", "required": ["repoPath", "path"],
+                "properties": { "repoPath": { "type": "string" }, "path": { "type": "string" } }
+            })
+        ),
+        tool(
+            "search_code",
+            "Regex search across files inside repoPath.",
+            json!({
+                "type": "object", "required": ["repoPath", "pattern"],
+                "properties": { "repoPath": { "type": "string" }, "pattern": { "type": "string" }, "maxResults": { "type": "integer" } }
+            })
+        ),
+        tool(
+            "edit_file",
+            "Replace text in a file with diff preview (dryRun defaults to true).",
+            json!({
+                "type": "object", "required": ["repoPath", "path", "oldText", "newText"],
+                "properties": { "repoPath": { "type": "string" }, "path": { "type": "string" }, "oldText": { "type": "string" }, "newText": { "type": "string" }, "dryRun": { "type": "boolean" } }
+            })
+        ),
+        tool(
+            "write_file",
+            "Create/overwrite a file inside repoPath (dryRun defaults to true).",
+            json!({
+                "type": "object", "required": ["repoPath", "path", "content"],
+                "properties": { "repoPath": { "type": "string" }, "path": { "type": "string" }, "content": { "type": "string" }, "dryRun": { "type": "boolean" } }
+            })
+        ),
+        tool(
+            "run_command",
+            "Run allowlisted commands (cargo, npm, npx, tsc, git, curl, vercel).",
+            json!({
+                "type": "object", "required": ["repoPath", "program"],
+                "properties": { "repoPath": { "type": "string" }, "program": { "type": "string" }, "args": { "type": "array", "items": { "type": "string" } } }
+            })
+        ),
+        tool(
+            "git_status",
+            "Run git status inside repoPath.",
+            json!({ "type": "object", "required": ["repoPath"], "properties": { "repoPath": { "type": "string" } } })
+        ),
+        tool(
+            "git_diff",
+            "Run git diff inside repoPath.",
+            json!({ "type": "object", "required": ["repoPath"], "properties": { "repoPath": { "type": "string" } } })
+        ),
+        tool(
+            "git_commit",
+            "Stage all and commit with message inside repoPath.",
+            json!({ "type": "object", "required": ["repoPath", "message"], "properties": { "repoPath": { "type": "string" }, "message": { "type": "string" } } })
+        ),
+        tool(
+            "audit_site",
+            "Run composite Critic audit (perf, a11y, console, network) across routes.",
+            json!({
+                "type": "object", "required": ["sessionId", "url"],
+                "properties": { "sessionId": { "type": "string" }, "url": { "type": "string" }, "routes": { "type": "array", "items": { "type": "string" } }, "repoPath": { "type": "string" } }
+            })
+        ),
+        tool(
+            "verify_fix",
+            "Re-run audit_site on a single URL to verify a fix.",
+            json!({
+                "type": "object", "required": ["sessionId", "url"],
+                "properties": { "sessionId": { "type": "string" }, "url": { "type": "string" }, "repoPath": { "type": "string" } }
+            })
+        ),
+        tool(
+            "run_autonomous_goal",
+            "Run bounded autonomous agent loop using an OpenAI-compatible/Ollama LLM endpoint.",
+            json!({
+                "type": "object", "required": ["sessionId", "goal", "llmEndpoint", "model"],
+                "properties": { "sessionId": { "type": "string" }, "goal": { "type": "string" }, "llmEndpoint": { "type": "string" }, "model": { "type": "string" }, "maxSteps": { "type": "integer" }, "dryRun": { "type": "boolean" } }
+            })
+        ),
     ])
 }
 
@@ -475,6 +590,173 @@ pub async fn call_tool(
             let pkg = str_arg("package")?;
             manager.launch_android_app(&sid, &pkg).await?;
             Ok(json!({ "success": true, "package": pkg }))
+        }
+        "evaluate_js" => {
+            let sid = str_arg("sessionId")?;
+            let expr = str_arg("expression")?;
+            Ok(manager.evaluate_js(&sid, &expr).await?)
+        }
+        "get_console_logs" => {
+            let sid = str_arg("sessionId")?;
+            Ok(serde_json::to_value(manager.get_console_logs(&sid).await?).unwrap())
+        }
+        "get_network_failures" => {
+            let sid = str_arg("sessionId")?;
+            Ok(serde_json::to_value(manager.get_network_failures(&sid).await?).unwrap())
+        }
+        "run_a11y_audit" => {
+            let sid = str_arg("sessionId")?;
+            Ok(serde_json::to_value(manager.run_a11y_audit(&sid).await?).unwrap())
+        }
+        "get_perf_metrics" => {
+            let sid = str_arg("sessionId")?;
+            Ok(serde_json::to_value(manager.get_perf_metrics(&sid).await?).unwrap())
+        }
+        "screenshot_diff" => {
+            let b = str_arg("baselineBase64")?;
+            let c = str_arg("currentBase64")?;
+            Ok(serde_json::to_value(web_engine::compare_screenshots_base64(&b, &c)).unwrap())
+        }
+        "read_file" => {
+            let repo = str_arg("repoPath")?;
+            let path = str_arg("path")?;
+            let content = critic::read_file(std::path::Path::new(&repo), &path, 100_000)?;
+            Ok(json!({ "path": path, "content": content }))
+        }
+        "search_code" => {
+            let repo = str_arg("repoPath")?;
+            let pattern = str_arg("pattern")?;
+            let limit = args
+                .get("maxResults")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(50) as usize;
+            let matches = critic::search_code(std::path::Path::new(&repo), &pattern, limit)?;
+            Ok(serde_json::to_value(matches).unwrap())
+        }
+        "edit_file" => {
+            let repo = str_arg("repoPath")?;
+            let path = str_arg("path")?;
+            let old_text = str_arg("oldText")?;
+            let new_text = str_arg("newText")?;
+            let dry_run = args.get("dryRun").and_then(|v| v.as_bool()).unwrap_or(true);
+            let res = critic::edit_file(
+                std::path::Path::new(&repo),
+                &path,
+                &old_text,
+                &new_text,
+                dry_run,
+            )?;
+            Ok(serde_json::to_value(res).unwrap())
+        }
+        "write_file" => {
+            let repo = str_arg("repoPath")?;
+            let path = str_arg("path")?;
+            let content = str_arg("content")?;
+            let dry_run = args.get("dryRun").and_then(|v| v.as_bool()).unwrap_or(true);
+            let res = critic::write_file(std::path::Path::new(&repo), &path, &content, dry_run)?;
+            Ok(serde_json::to_value(res).unwrap())
+        }
+        "run_command" => {
+            let repo = str_arg("repoPath")?;
+            let program = str_arg("program")?;
+            let cmd_args: Vec<String> = args
+                .get("args")
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(Into::into))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let res =
+                critic::run_allowlisted_command(std::path::Path::new(&repo), &program, &cmd_args)
+                    .await?;
+            Ok(serde_json::to_value(res).unwrap())
+        }
+        "git_status" => {
+            let repo = str_arg("repoPath")?;
+            let res = critic::run_allowlisted_command(
+                std::path::Path::new(&repo),
+                "git",
+                &["status".into()],
+            )
+            .await?;
+            Ok(serde_json::to_value(res).unwrap())
+        }
+        "git_diff" => {
+            let repo = str_arg("repoPath")?;
+            let res = critic::run_allowlisted_command(
+                std::path::Path::new(&repo),
+                "git",
+                &["diff".into()],
+            )
+            .await?;
+            Ok(serde_json::to_value(res).unwrap())
+        }
+        "git_commit" => {
+            let repo = str_arg("repoPath")?;
+            let msg = str_arg("message")?;
+            if msg.trim().is_empty() {
+                return Err(OpenCritiqError::Validation(
+                    "Commit message cannot be empty".into(),
+                ));
+            }
+            let add_res = critic::run_allowlisted_command(
+                std::path::Path::new(&repo),
+                "git",
+                &["add".into(), "-A".into()],
+            )
+            .await?;
+            if add_res.exit_code != 0 {
+                return Err(OpenCritiqError::Adapter(format!(
+                    "git add failed: {}",
+                    add_res.stderr
+                )));
+            }
+            let res = critic::run_allowlisted_command(
+                std::path::Path::new(&repo),
+                "git",
+                &["commit".into(), "-m".into(), msg],
+            )
+            .await?;
+            Ok(serde_json::to_value(res).unwrap())
+        }
+        "audit_site" | "verify_fix" => {
+            let sid = str_arg("sessionId")?;
+            let url = str_arg("url")?;
+            let routes: Vec<String> = args
+                .get("routes")
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(Into::into))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let repo_path = args
+                .get("repoPath")
+                .and_then(|v| v.as_str())
+                .map(std::path::Path::new);
+            let report = critic::audit_site(manager, &sid, &url, routes, repo_path).await?;
+            Ok(serde_json::to_value(report).unwrap())
+        }
+        "run_autonomous_goal" => {
+            let sid = str_arg("sessionId")?;
+            let goal = str_arg("goal")?;
+            let endpoint = str_arg("llmEndpoint")?;
+            let model = str_arg("model")?;
+            let cfg = agent_loop::LoopConfig {
+                max_steps: args.get("maxSteps").and_then(|v| v.as_u64()).unwrap_or(12) as usize,
+                stuck_threshold: 3,
+                dry_run: args
+                    .get("dryRun")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false),
+            };
+            let planner = agent_loop::OpenAiCompatiblePlanner::new(endpoint, model, None);
+            let report =
+                agent_loop::run_autonomous_loop(manager, &sid, &goal, &planner, cfg).await?;
+            Ok(serde_json::to_value(report).unwrap())
         }
         other => Err(OpenCritiqError::Validation(format!(
             "Unknown MCP tool '{}'",
